@@ -810,13 +810,34 @@ async function openNotif(){
   };
   draw();
 }
+/* ---------- Partager une fiche : lien vers l'application + résumé, sans auteur ni description ---------- */
+async function shareTicket(t){
+  const url=`${location.origin}${location.pathname}#t${t.num}`;
+  const where=t.targetType==="LOT"?"Logement privé":t.location;      // ne pas désigner un logement dans un message qui circule
+  const text=`Les Camélias · signalement #${t.num}\n${t.title}\n${STAT[t.status]} · ${where}`;
+  if(navigator.share){
+    try{await navigator.share({title:`Signalement #${t.num}`,text,url});return;}
+    catch(e){if(e&&e.name==="AbortError")return;}
+  }
+  const full=`${text}\n${url}`;
+  try{await navigator.clipboard.writeText(full);toast("Lien copié : collez-le dans un message ou un e-mail.");return;}catch(e){}
+  openSheet(head("Partager",`Signalement #${t.num}`)+`<div class="field"><label for="shTxt">Copiez ce texte</label><textarea id="shTxt" rows="5" readonly>${esc(full)}</textarea></div>
+    <div class="foot"><button class="btn" data-close>Fermer</button></div>`);
+  $("#shTxt").focus();$("#shTxt").select();
+}
+/* Lien ouvert alors qu'on n'était pas connecté : on le garde le temps de la connexion (30 min) */
+const ROUTE_KEY="cameliats:route";
+if(/^#t\d+$|^#admin$/.test(location.hash)){try{localStorage.setItem(ROUTE_KEY,JSON.stringify({h:location.hash,at:Date.now()}));}catch(e){}}
+function pendingRoute(){try{const r=JSON.parse(localStorage.getItem(ROUTE_KEY)||"null");localStorage.removeItem(ROUTE_KEY);return r&&Date.now()-r.at<30*60*1000?r.h:"";}catch(e){return "";}}
+
 /* Ouvrir ce que désigne l'adresse : #t12 (un signalement), #admin (les demandes d'accès) */
 function routeHash(){
-  const h=location.hash,u=me();if(!u||u.role==="pending")return false;
+  const u=me();if(!u||u.role==="pending")return false;
+  const saved=pendingRoute(),h=/^#t\d+$|^#admin$/.test(location.hash)?location.hash:saved;
   let done=false;
   if(/^#t\d+$/.test(h)){const n=+h.slice(2);if(S.tickets.some(t=>t.num===n)){openTicket(n);done=true;}else toast("Ce signalement n'est plus visible.");}
   else if(h==="#admin"&&can.admin(u)){openAdmin();done=true;}
-  if(h) history.replaceState(null,"",location.pathname+location.search);
+  if(location.hash) history.replaceState(null,"",location.pathname+location.search);
   return done;
 }
 window.addEventListener("hashchange",()=>routeHash());
@@ -1287,7 +1308,7 @@ function openTicket(n){
    ${phBox}
    <div class="box"><h3>Statut</h3>${st}</div>
    <div class="box"><h3>Ordre de service</h3>${os}</div>
-   <div class="foot" id="dFoot">${can.del(u)?`<button class="btn danger" id="dDel">Supprimer</button>`:""}${can.os(u)?`<button class="btn" id="dMove">Déplacer</button>`:""}<button class="btn" data-close>Fermer</button></div>`);
+   <div class="foot" id="dFoot">${can.del(u)?`<button class="btn danger" id="dDel">Supprimer</button>`:""}${can.os(u)?`<button class="btn" id="dMove">Déplacer</button>`:""}<button class="btn" id="dShare"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/></svg>Partager</button><button class="btn" data-close>Fermer</button></div>`);
   fillPhotos($("#dPh"),t.photos||[],(can.del(u)||!!t.author)?n:0);
   $("#dFile")&&($("#dFile").onchange=async e=>{const files=[...e.target.files].slice(0,MAXPH);e.target.value="";
     const lab=$("#dFileL");lab.textContent="Envoi…";
@@ -1302,6 +1323,7 @@ function openTicket(n){
     const {error}=await sb.from("tickets").update({os_number:$("#dOs").value.trim().slice(0,40),assigned_contractor:$("#dCo").value.trim().slice(0,80)}).eq("num",n);if(error){fail(error,"Ordre de service non enregistré");return;}
     await refresh();renderList();toast("Ordre de service enregistré.");});
   $("#dMove")&&($("#dMove").onclick=()=>startMove(n));
+  $("#dShare").onclick=()=>shareTicket(t);
   $("#dDel")&&($("#dDel").onclick=()=>{$("#dFoot").innerHTML=`<span class="err" style="margin-right:auto">Mettre #${t.num} à la corbeille ?</span><button class="btn" id="dNo">Non</button><button class="btn danger" id="dYes">Oui, supprimer</button>`;
     $("#dNo").onclick=()=>openTicket(n);$("#dYes").onclick=async()=>{
       const {error}=await sb.rpc("trash_ticket",{p_num:n});if(error){fail(error,"Suppression impossible");return;}
