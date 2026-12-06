@@ -19,25 +19,28 @@ update profiles set role='syndic' where id='00000000-0000-0000-0000-000000000004
 select count(*) from bike_census;
 
 \echo == 2 chacun enregistre sa reponse, puis la modifie
-select set_bike_census(2,0,0,false,'VAE');                                       -- conseil, cage B
+select set_bike_census(2,1,0,0,false,'any','VAE');                               -- conseil, cage B : 1 electrique
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-select set_bike_census(1,2,1,true,'');                                           -- resident, cage C
-select set_bike_census(1,2,2,true,'Double poussette');                           -- modification
-select adult_bikes, kid_bikes, scooters, stroller, other as attendu_1_2_2_t from my_bike_census();
+select set_bike_census(1,0,2,1,true,'any','');                                   -- resident, cage C
+select set_bike_census(1,0,2,2,true,'ss2','Double poussette');                   -- modification : prefere le 2e sous-sol
+select adult_bikes, e_bikes, kid_bikes, scooters, stroller, park_pref, other as attendu_1_0_2_2_t_ss2 from my_bike_census();
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
-select set_bike_census(1,0,0,false,'');                                          -- resident, cage A
+select set_bike_census(1,0,0,0,false,'any','');                                  -- resident, cage A
 
 \echo == 3 valeurs hors limites refusees (ERROR attendue)
-select set_bike_census(11,0,0,false,'');
-select set_bike_census(-1,0,0,false,'');
+select set_bike_census(11,0,0,0,false,'any','');
+select set_bike_census(-1,0,0,0,false,'any','');
+\echo == 3b plus d electriques que de velos adultes, local inconnu (ERROR attendues)
+select set_bike_census(1,2,0,0,false,'any','');
+select set_bike_census(1,0,0,0,false,'cave','');
 
 \echo == 4 compte en attente et syndic ne peuvent pas repondre (ERROR attendues)
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
-select set_bike_census(1,0,0,false,'');
+select set_bike_census(1,0,0,0,false,'any','');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
-select set_bike_census(1,0,0,false,'');
+select set_bike_census(1,0,0,0,false,'any','');
 
-\echo == 5 totaux par local : A = 1 foyer 1 velo ; BC = 2 foyers, 3 adultes, 2 enfants, 2 trottinettes, 1 poussette
+\echo == 5 totaux : A = 1 foyer 1 velo ; BC = 2 foyers, 1 adulte, 2 enfants, 2 trott., 1 poussette ; SS2 = 2 foyers, 2 velos dont 1 electrique
 select * from bike_census_totals();
 \echo == 5b le compte en attente ne voit aucun total (0 ligne)
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
@@ -49,7 +52,7 @@ select count(*) as resident_attendu_0 from bike_census_list();
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
 select count(*) as syndic_attendu_0 from bike_census_list();
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
-select name, cage, adult_bikes, kid_bikes, scooters, stroller, other from bike_census_list();
+select name, cage, adult_bikes, e_bikes, kid_bikes, scooters, stroller, park_pref, other from bike_census_list();
 
 \echo == 7 un resident retire sa reponse ; il ne peut pas lire celle d un autre
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);

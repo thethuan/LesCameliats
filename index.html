@@ -190,6 +190,8 @@ h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
 @media(max-width:520px){.bk-tbl th,.bk-tbl td{padding:6px 3px;font-size:12px}.bk-tbl th{white-space:normal;font-size:11px}}
 .bk-tbl td.txt{text-align:left;white-space:normal;min-width:140px}
 .bk-tbl tr.cap td{color:var(--muted);font-style:italic}
+.bk-sub{display:block;font-size:11px;color:var(--muted);font-weight:400;white-space:normal;line-height:1.2}
+.bk-row .seg.bk-pref button{min-width:0;padding:0 10px}
 .preview{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}
 .preview li{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12.5px}
 #moveBar .btn{background:#fff;color:#1a1d2b;border-color:transparent}
@@ -1783,9 +1785,11 @@ function openImport(){
 
 /* ---------- Export CSV (RG-DAT-02) ---------- */
 /* ---------- Recensement du local vélos (06/12/2026) ---------- */
-// Places prévues dans le local du hall B-C par l'aménagement retenu : à ajuster si le projet change.
-const BIKE_CAP={BC:{adult:6,kid:9,scooter:10,stroller:2}};
-const BIKE_LOCAL={A:"Hall A",BC:"Hall B-C","?":"Non précisé"};
+// Places prévues par les aménagements retenus : à ajuster si le projet change.
+// Hall B-C (RDC) ; 2e sous-sol : 24 places, dont 10 au sol pour les vélos électriques.
+const BIKE_CAP={BC:{adult:6,kid:9,scooter:10,stroller:2},SS2:{adult:24,e:10}};
+const BIKE_LOCAL={A:"Hall A",BC:"Hall B-C",SS2:"2e sous-sol","?":"Non précisé"};
+const BIKE_PREF={hall:"Local de mon hall",ss2:"2e sous-sol",any:"Peu importe"};
 const homeLabel=x=>!x.cage?"":x.cage==="A"?"Cage A"+(x.floor!=null?" · "+(x.floor===0?"RDC":x.floor+"e étage"):""):desigShort("LOT",x.lot);
 const frDate=d=>String(d||"").slice(0,10).split("-").reverse().join("/");
 async function loadMyBikes(){const {data,error}=await sb.rpc("my_bike_census");S.bikeMine=error?undefined:((data&&data[0])||null);}
@@ -1800,31 +1804,42 @@ async function openBikes(){
     const tot=tr.data||[];
     if(can.admin(u)){const lr=await sb.rpc("bike_census_list");list=lr.error?[]:(lr.data||[]);}
     const box=$("#bBody");if(!box)return;
-    const m=S.bikeMine||{adult_bikes:0,kid_bikes:0,scooters:0,stroller:false,other:""};
+    const m=S.bikeMine||{adult_bikes:0,e_bikes:0,kid_bikes:0,scooters:0,stroller:false,park_pref:"any",other:""};
     const step=(k,l,v)=>`<div class="bk-row"><span>${l}</span><span class="bk-step"><button type="button" class="btn" data-k="${k}" data-d="-1" aria-label="${l} : un de moins">−</button><output id="bk_${k}" aria-live="polite">${v}</output><button type="button" class="btn" data-k="${k}" data-d="1" aria-label="${l} : un de plus">+</button></span></div>`;
     let h="";
     if(mayAnswer){const home=homeLabel(u);
       h+=`<div class="box"><h3>Mon foyer${home?" · "+esc(home):""}</h3>
       ${S.bikeMine?`<p class="ok">Réponse enregistrée le ${esc(frDate(S.bikeMine.updated_at))}. Vous pouvez la modifier à tout moment.</p>`:`<p class="ro">Une seule réponse par foyer : si quelqu'un de votre foyer a déjà répondu, inutile de recommencer.</p>`}
-      ${step("adult","Vélos adultes",m.adult_bikes)}${step("kid","Vélos enfants",m.kid_bikes)}${step("scooter","Trottinettes",m.scooters)}
+      ${step("adult","Vélos adultes",m.adult_bikes)}${step("e","… dont vélos électriques",m.e_bikes||0)}
+      <p class="ro" style="margin:0">Les vélos électriques vont au local du 2e sous-sol, au sol : on ne les soulève pas. On recharge la batterie chez soi.</p>
+      <div class="bk-row"><span>Où garer vos autres vélos adultes&nbsp;?</span><span class="seg bk-pref" id="bkPref" role="group" aria-label="Local préféré pour les vélos non électriques">${Object.entries(BIKE_PREF).map(([k,l])=>`<button type="button" data-v="${k}" aria-pressed="${(m.park_pref||"any")===k}">${l}</button>`).join("")}</span></div>
+      ${step("kid","Vélos enfants",m.kid_bikes)}${step("scooter","Trottinettes",m.scooters)}
       <div class="bk-row"><span>Besoin d'une place poussette</span><span class="seg" id="bkStroller" role="group" aria-label="Besoin d'une place poussette"><button type="button" data-v="1" aria-pressed="${!!m.stroller}">Oui</button><button type="button" data-v="0" aria-pressed="${!m.stroller}">Non</button></span></div>
-      <div class="field"><label for="bkOther">Autres besoins (vélo cargo, remorque, vélo électrique, draisienne…)</label><textarea id="bkOther" maxlength="300" style="min-height:60px">${esc(m.other||"")}</textarea></div>
+      <div class="field"><label for="bkOther">Autres besoins (vélo cargo, remorque, draisienne…)</label><textarea id="bkOther" maxlength="300" style="min-height:60px">${esc(m.other||"")}</textarea></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="bkSave">${S.bikeMine?"Mettre à jour":"Envoyer ma réponse"}</button>${S.bikeMine?`<button type="button" class="btn" id="bkDel">Retirer ma réponse</button>`:""}</div>
       <p class="ro">Seul le Conseil syndical voit le détail par foyer. Les voisins ne voient que les totaux.</p></div>`;}
     const rows=tot.filter(t=>t.local!=="?"||can.admin(u));
     h+=`<div class="box"><h3>Ce que la résidence a déclaré</h3>`+(rows.length?`<div class="bk-scroll"><table class="bk-tbl"><thead><tr><th>Local</th><th>Foyers</th><th>Vélos adultes</th><th>Vélos enfants</th><th>Trott.</th><th>Pouss.</th></tr></thead><tbody>`+
-      rows.map(t=>{const c=BIKE_CAP[t.local];return `<tr><td>${esc(BIKE_LOCAL[t.local]||t.local)}</td><td>${t.households}</td><td>${t.adult_bikes}</td><td>${t.kid_bikes}</td><td>${t.scooters}</td><td>${t.strollers}</td></tr>`+(c?`<tr class="cap"><td>Places prévues</td><td></td><td>${c.adult}</td><td>${c.kid}</td><td>${c.scooter}</td><td>${c.stroller}</td></tr>`:"");}).join("")+
-      `</tbody></table></div><p class="ro">Le local du hall B-C sert aux cages B et C, celui du hall A à la cage A. Les places prévues sont celles de l'aménagement retenu.</p>`:`<p class="ro">Aucune réponse pour l'instant.</p>`)+`</div>`;
-    if(can.admin(u)) h+=`<div class="box"><h3>Détail par foyer (Conseil syndical)</h3>`+(list.length?`<div class="bk-scroll"><table class="bk-tbl"><thead><tr><th>Nom</th><th>Logement</th><th>Adultes</th><th>Enfants</th><th>Trott.</th><th>Poussette</th><th>Autres</th><th>Mis à jour</th></tr></thead><tbody>`+
-      list.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(homeLabel(r))}</td><td>${r.adult_bikes}</td><td>${r.kid_bikes}</td><td>${r.scooters}</td><td>${r.stroller?"Oui":"Non"}</td><td class="txt">${esc(r.other)}</td><td>${esc(frDate(r.updated_at))}</td></tr>`).join("")+
+      rows.map(t=>{const c=BIKE_CAP[t.local],ss=t.local==="SS2",d=v=>ss?"–":v,cd=v=>v==null?"–":v;
+        return `<tr><td>${esc(BIKE_LOCAL[t.local]||t.local)}</td><td>${t.households}</td><td>${t.adult_bikes}${Number(t.e_bikes)?`<span class="bk-sub">${t.e_bikes} élec.</span>`:""}</td><td>${d(t.kid_bikes)}</td><td>${d(t.scooters)}</td><td>${d(t.strollers)}</td></tr>`+
+        (c?`<tr class="cap"><td>Places prévues</td><td></td><td>${c.adult}${c.e?`<span class="bk-sub">${c.e} au sol</span>`:""}</td><td>${cd(c.kid)}</td><td>${cd(c.scooter)}</td><td>${cd(c.stroller)}</td></tr>`:"");}).join("")+
+      `</tbody></table></div><p class="ro">Les halls A et B-C comptent les vélos de leurs cages. Le 2e sous-sol compte tous les vélos électriques, et les autres vélos des foyers qui l'ont choisi. Les places prévues sont celles des aménagements retenus.</p>`:`<p class="ro">Aucune réponse pour l'instant.</p>`)+`</div>`;
+    if(can.admin(u)) h+=`<div class="box"><h3>Détail par foyer (Conseil syndical)</h3>`+(list.length?`<div class="bk-scroll"><table class="bk-tbl"><thead><tr><th>Nom</th><th>Logement</th><th>Adultes</th><th>Dont élec.</th><th>Local préféré</th><th>Enfants</th><th>Trott.</th><th>Poussette</th><th>Autres</th><th>Mis à jour</th></tr></thead><tbody>`+
+      list.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(homeLabel(r))}</td><td>${r.adult_bikes}</td><td>${r.e_bikes}</td><td>${esc(BIKE_PREF[r.park_pref]||"")}</td><td>${r.kid_bikes}</td><td>${r.scooters}</td><td>${r.stroller?"Oui":"Non"}</td><td class="txt">${esc(r.other)}</td><td>${esc(frDate(r.updated_at))}</td></tr>`).join("")+
       `</tbody></table></div><div><button type="button" class="btn" id="bkCsv">Export CSV</button></div>`:`<p class="ro">Aucune réponse pour l'instant.</p>`)+
       `<p class="ro">Lien à partager aux voisins : <b>${esc(location.origin+location.pathname)}#velos</b></p></div>`;
     box.innerHTML=h;
-    box.querySelectorAll(".bk-step .btn").forEach(b=>b.onclick=()=>{const o=$("#bk_"+b.dataset.k);o.value=o.textContent=String(Math.max(0,Math.min(10,Number(o.textContent)+Number(b.dataset.d))));});
+    const setN=(k,v)=>{const o=$("#bk_"+k);if(o)o.value=o.textContent=String(v);};
+    box.querySelectorAll(".bk-step .btn").forEach(b=>b.onclick=()=>{const k=b.dataset.k,n=x=>Number($("#bk_"+x).textContent)||0;
+      let v=Math.max(0,Math.min(10,n(k)+Number(b.dataset.d)));
+      if(k==="e") v=Math.min(v,n("adult"));   // pas plus de vélos électriques que de vélos adultes
+      setN(k,v);if(k==="adult"&&n("e")>v) setN("e",v);});
     box.querySelectorAll("#bkStroller button").forEach(b=>b.onclick=()=>box.querySelectorAll("#bkStroller button").forEach(x=>x.setAttribute("aria-pressed",x===b)));
+    box.querySelectorAll("#bkPref button").forEach(b=>b.onclick=()=>box.querySelectorAll("#bkPref button").forEach(x=>x.setAttribute("aria-pressed",x===b)));
     $("#bkSave")&&($("#bkSave").onclick=async e=>{e.target.disabled=true;
       const n=k=>Number($("#bk_"+k).textContent)||0;
-      const {error}=await sb.rpc("set_bike_census",{p_adult:n("adult"),p_kid:n("kid"),p_scooter:n("scooter"),p_stroller:box.querySelector('#bkStroller button[data-v="1"]').getAttribute("aria-pressed")==="true",p_other:$("#bkOther").value.trim().slice(0,300)});
+      const pref=(box.querySelector('#bkPref button[aria-pressed="true"]')||{}).dataset?.v||"any";
+      const {error}=await sb.rpc("set_bike_census",{p_adult:n("adult"),p_e:Math.min(n("e"),n("adult")),p_pref:pref,p_kid:n("kid"),p_scooter:n("scooter"),p_stroller:box.querySelector('#bkStroller button[data-v="1"]').getAttribute("aria-pressed")==="true",p_other:$("#bkOther").value.trim().slice(0,300)});
       if(error){e.target.disabled=false;fail(error,"Réponse non enregistrée");return;}
       toast("Merci, votre réponse est enregistrée.");await draw();renderNotices();});
     $("#bkDel")&&($("#bkDel").onclick=async e=>{
@@ -1834,8 +1849,8 @@ async function openBikes(){
       toast("Votre réponse a été retirée.");await draw();renderNotices();});
     $("#bkCsv")&&($("#bkCsv").onclick=()=>{
       const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-      const cols=["Nom","Logement","Velos adultes","Velos enfants","Trottinettes","Poussette","Autres","Mis a jour"];
-      const csv="﻿"+cols.join(";")+"\r\n"+list.map(r=>[r.name,homeLabel(r),r.adult_bikes,r.kid_bikes,r.scooters,r.stroller?"Oui":"Non",r.other,frDate(r.updated_at)].map(q).join(";")).join("\r\n")+"\r\n";
+      const cols=["Nom","Logement","Velos adultes","Dont electriques","Local prefere","Velos enfants","Trottinettes","Poussette","Autres","Mis a jour"];
+      const csv="﻿"+cols.join(";")+"\r\n"+list.map(r=>[r.name,homeLabel(r),r.adult_bikes,r.e_bikes,BIKE_PREF[r.park_pref]||"",r.kid_bikes,r.scooters,r.stroller?"Oui":"Non",r.other,frDate(r.updated_at)].map(q).join(";")).join("\r\n")+"\r\n";
       const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`recensement_velos_${today()}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);toast("Export CSV téléchargé.");});
   };
   draw();
