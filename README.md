@@ -163,3 +163,15 @@ L'administrateur les dépose dans *Administration > Guides illustrés* ; ils s'a
 * Les pastilles restent droites (contre-rotation autour de leur pointe) ; `planPoint()` convertit le point touché dans les deux sens, pour signaler et pour déplacer.
 * Toucher une pastille ouvre une petite carte en bas (état, titre, « Voir la fiche ») au lieu de recouvrir le plan.
 * Le mode « téléphone » s'applique sous 760 px de large, et aussi aux téléphones tenus en paysage (hauteur ≤ 500 px, écran tactile).
+
+## Recensement du local vélos (06/12/2026)
+
+* Patch : `supabase/patches/2026-12-06_recensement_velos.sql` (inclus dans `schema.sql`). Test : `supabase/tests/08_recensement_velos.sql`
+  (base neuve : `00`, `00b`, `schema.sql` sans la ligne `create extension … pg_net`, puis ce fichier ; les ERROR affichées sont les refus attendus).
+* Bouton **Local vélos** (et lien direct `#velos`, à partager aux voisins) : chaque résident ou membre du Conseil syndical indique pour son foyer
+  le nombre de vélos adultes, vélos enfants, trottinettes, s'il a besoin d'une place poussette, et une remarque libre (300 caractères).
+  Une réponse par compte, modifiable ou retirable à tout moment. Un bandeau invite à répondre tant que ce n'est pas fait.
+* Visibilité imposée par la base (table `bike_census` sans accès direct, tout passe par des fonctions) :
+  chacun ne lit que sa réponse ; résidents, Conseil syndical et syndic voient les **totaux par local** (hall A pour la cage A, hall B-C pour les cages B et C) ;
+  seul le Conseil syndical voit le **détail par foyer** (nom, logement) et peut l'exporter en CSV. Le syndic et les prestataires ne répondent pas.
+* Les places prévues dans le local du hall B-C sont dans la constante `BIKE_CAP` de `index.html`, à ajuster si l'aménagement change.

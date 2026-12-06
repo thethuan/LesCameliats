@@ -178,6 +178,18 @@ h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
 .ro{font-size:12px;color:var(--muted)}
 .req{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .req .acts{display:flex;gap:6px;flex-wrap:wrap}
+.bk-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+.bk-step{display:inline-flex;align-items:center;gap:6px}
+.bk-step .btn{min-width:44px;min-height:44px;padding:0;font-size:20px;font-weight:600}
+.bk-step output{min-width:28px;text-align:center;font-weight:700;font-size:17px}
+.bk-row .seg button{min-height:40px;min-width:56px;font-size:14px}
+.bk-scroll{overflow-x:auto}
+.bk-tbl{border-collapse:collapse;width:100%;font-size:13px}
+.bk-tbl th,.bk-tbl td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.bk-tbl th:first-child,.bk-tbl td:first-child{text-align:left}
+@media(max-width:520px){.bk-tbl th,.bk-tbl td{padding:6px 5px;font-size:12px}.bk-tbl th{white-space:normal}}
+.bk-tbl td.txt{text-align:left;white-space:normal;min-width:140px}
+.bk-tbl tr.cap td{color:var(--muted);font-style:italic}
 .preview{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto}
 .preview li{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12.5px}
 #moveBar .btn{background:#fff;color:#1a1d2b;border-color:transparent}
@@ -521,7 +533,7 @@ function floorDefault(f){ return f<0?{x:50,y:50}:{x:50,y:58}; }
 /* ---------- Base partagée (Supabase) : remplace le stockage local de la maquette ---------- */
 const CFG=window.FELLINI_CONFIG||{};
 const sb=(CFG.url&&CFG.key&&window.supabase)?window.supabase.createClient(CFG.url,CFG.key):null;
-let S={me:null,tickets:[],users:[],inviteCode:"",hidden:0};
+let S={me:null,tickets:[],users:[],inviteCode:"",hidden:0,bikeMine:undefined};   // bikeMine : undefined = pas encore lu, null = pas de réponse
 const rowToT=r=>({masked:r.detail===false,num:r.num,floor:r.floor,x:+r.x,y:+r.y,targetType:r.target_type,targetId:r.target_id,lotNumber:r.lot_number??undefined,room:r.room,location:r.location,title:r.title,category:r.category,urgency:r.urgency,status:r.status,date:r.date,author:r.author,description:r.description,osNumber:r.os_number,assignedContractor:r.assigned_contractor,source:r.source,photos:Array.isArray(r.photos)?r.photos:[]});
 const tToRow=t=>({floor:t.floor,x:t.x,y:t.y,target_type:t.targetType,target_id:String(t.targetId??""),lot_number:t.targetType==="LOT"?Number(t.lotNumber):null,room:t.room||"NONE",location:String(t.location||"").slice(0,120)||"Non précisé",title:String(t.title).slice(0,50),category:t.category,urgency:t.urgency,status:t.status||"reported",date:t.date,author:String(t.author||"").slice(0,80),description:String(t.description||"").slice(0,4000),os_number:t.osNumber||"",assigned_contractor:t.assignedContractor||"",source:t.source||"app",...(t.importKey?{import_key:t.importKey}:{})});
 const rowToU=r=>({id:r.id,name:r.name,role:r.role,lot:r.lot,cage:r.cage,floor:r.floor,residentType:r.resident_type||"",category:r.category||"",email:r.email||"",isAdmin:r.is_admin===true,requested:String(r.requested_at||"").slice(0,10)});
@@ -536,6 +548,7 @@ async function refresh(){
   const t=await sb.from("tickets_feed").select("*").order("num");
   if(t.error) return fail(t.error,"Chargement impossible");
   S.tickets=t.data.map(rowToT);S.hidden=0;
+  if(S.bikeMine===undefined&&can.bikesAnswer(S.me)) await loadMyBikes();
   if(S.me.role==="cs_admin"){
     const p=await sb.from("profiles").select("*").order("requested_at");
     if(!p.error) S.users=p.data.map(rowToU);
@@ -556,7 +569,9 @@ const can={
  ingest:u=>u.isAdmin===true,
  trash:u=>u.isAdmin===true,
  plans:u=>u.isAdmin===true,
- export:u=>u.role==="cs_admin"||u.role==="syndic"};
+ export:u=>u.role==="cs_admin"||u.role==="syndic",
+ bikes:u=>["cs_admin","syndic","resident"].includes(u.role),    // recensement du local vélos : voir les totaux
+ bikesAnswer:u=>["cs_admin","resident"].includes(u.role)};       // répondre pour son foyer
 function visible(u,t){
   if(u.role==="cs_admin"||u.role==="syndic") return true;
   if(u.role==="pending") return false;              // en attente : aucun signalement
@@ -643,6 +658,7 @@ function renderHeader(){
   const pend=S.users.filter(x=>x.role==="pending").length;
   let h="";
   if(can.declare(u)) h+=`<button class="btn primary" id="aNew">+ Signaler</button>`;
+  if(can.bikes(u)) h+=`<button class="btn" id="aBikes">Local vélos</button>`;
   if(can.ingest(u)) h+=`<button class="btn" id="aImp">Importer</button>`;
   if(can.export(u)) h+=`<button class="btn" id="aCsv">Export CSV</button>`;
   if(can.export(u)) h+=`<button class="btn" id="aPrint">Imprimer</button>`;
@@ -654,6 +670,7 @@ function renderHeader(){
   $("#menuBadge").hidden=!(pend&&can.admin(u));$("#menuBadge").textContent=pend||"";
   $("#aNotif")&&($("#aNotif").onclick=()=>openNotif());
   $("#aNew")&&($("#aNew").onclick=()=>openReport());
+  $("#aBikes")&&($("#aBikes").onclick=()=>openBikes());
   $("#mNew").hidden=!can.declare(u);$("#mNew").onclick=()=>openReport();
   $("#aImp")&&($("#aImp").onclick=openImport);
   $("#aCsv")&&($("#aCsv").onclick=exportCsv);
@@ -666,8 +683,10 @@ function renderNotices(){
   const u=me();let h="";
   if(u.role==="resident"){
     h+=`<details class="notice"><summary>Vue résident · ${desigShort("LOT",u.lot)}</summary><p>Vous voyez tous les signalements de la résidence. Pour le logement d'un autre résident, seuls la catégorie, la gravité et le statut s'affichent, au titre du respect de la vie privée. Votre nom n'est pas montré aux voisins.</p></details>`;}
+  if(can.bikesAnswer(u)&&S.bikeMine===null) h+=`<div class="notice"><span>🚲</span><span><b>Local vélos et poussettes :</b> indiquez les besoins de votre foyer pour préparer le réaménagement. <button type="button" class="btn" id="bkNotice" style="margin-left:6px;padding:2px 10px;min-height:32px">Répondre</button></span></div>`;
   if(u.role==="contractor"){h+=`<div class="notice"><span>🔧</span><span>Vue prestataire : seuls les signalements <b>${CATS[u.category]}</b> sont visibles. Vous pouvez faire évoluer leur statut.</span></div>`;}
   $("#notices").innerHTML=h;
+  $("#bkNotice")&&($("#bkNotice").onclick=()=>openBikes());
 }
 function renderLevels(){
   const vt=visTickets();
@@ -827,16 +846,17 @@ async function shareTicket(t){
 }
 /* Lien ouvert alors qu'on n'était pas connecté : on le garde le temps de la connexion (30 min) */
 const ROUTE_KEY="cameliats:route";
-if(/^#t\d+$|^#admin$/.test(location.hash)){try{localStorage.setItem(ROUTE_KEY,JSON.stringify({h:location.hash,at:Date.now()}));}catch(e){}}
+if(/^#t\d+$|^#admin$|^#velos$/.test(location.hash)){try{localStorage.setItem(ROUTE_KEY,JSON.stringify({h:location.hash,at:Date.now()}));}catch(e){}}
 function pendingRoute(){try{const r=JSON.parse(localStorage.getItem(ROUTE_KEY)||"null");localStorage.removeItem(ROUTE_KEY);return r&&Date.now()-r.at<30*60*1000?r.h:"";}catch(e){return "";}}
 
-/* Ouvrir ce que désigne l'adresse : #t12 (un signalement), #admin (les demandes d'accès) */
+/* Ouvrir ce que désigne l'adresse : #t12 (un signalement), #admin (les demandes d'accès), #velos (le recensement du local vélos) */
 function routeHash(){
   const u=me();if(!u||u.role==="pending")return false;
-  const saved=pendingRoute(),h=/^#t\d+$|^#admin$/.test(location.hash)?location.hash:saved;
+  const saved=pendingRoute(),h=/^#t\d+$|^#admin$|^#velos$/.test(location.hash)?location.hash:saved;
   let done=false;
   if(/^#t\d+$/.test(h)){const n=+h.slice(2);if(S.tickets.some(t=>t.num===n)){openTicket(n);done=true;}else toast("Ce signalement n'est plus visible.");}
   else if(h==="#admin"&&can.admin(u)){openAdmin();done=true;}
+  else if(h==="#velos"&&can.bikes(u)){openBikes();done=true;}
   if(location.hash) history.replaceState(null,"",location.pathname+location.search);
   return done;
 }
@@ -1338,7 +1358,7 @@ function gate(html,withOut){
   g.hidden=false;document.body.classList.add("gated");$("#gOut")&&($("#gOut").onclick=signOut);
 }
 function ungate(){const g=$("#gate");g.hidden=true;g.innerHTML="";document.body.classList.remove("gated");}
-async function signOut(){$("#layer").innerHTML="";try{await sb.auth.signOut();}catch(e){}S.me=null;S.tickets=[];S.users=[];showLogin();}
+async function signOut(){$("#layer").innerHTML="";try{await sb.auth.signOut();}catch(e){}S.me=null;S.tickets=[];S.users=[];S.bikeMine=undefined;showLogin();}
 function showLogin(msg){
   gate(`<h2>Connexion</h2><p class="ro">Saisissez votre adresse e-mail : vous recevrez un lien de connexion. Aucun mot de passe à retenir.</p>
    ${msg?`<p class="err">${esc(msg)}</p>`:""}
@@ -1762,6 +1782,65 @@ function openImport(){
 }
 
 /* ---------- Export CSV (RG-DAT-02) ---------- */
+/* ---------- Recensement du local vélos (06/12/2026) ---------- */
+// Places prévues dans le local du hall B-C par l'aménagement retenu : à ajuster si le projet change.
+const BIKE_CAP={BC:{adult:6,kid:9,scooter:10,stroller:2}};
+const BIKE_LOCAL={A:"Hall A",BC:"Hall B-C","?":"Non précisé"};
+const homeLabel=x=>!x.cage?"":x.cage==="A"?"Cage A"+(x.floor!=null?" · "+(x.floor===0?"RDC":x.floor+"e étage"):""):desigShort("LOT",x.lot);
+const frDate=d=>String(d||"").slice(0,10).split("-").reverse().join("/");
+async function loadMyBikes(){const {data,error}=await sb.rpc("my_bike_census");S.bikeMine=error?undefined:((data&&data[0])||null);}
+async function openBikes(){
+  const u=me();if(!can.bikes(u))return;
+  const mayAnswer=can.bikesAnswer(u);
+  openSheet(head("Local vélos et poussettes","Recensement des besoins, pour dimensionner le réaménagement")+`<div id="bBody" style="display:flex;flex-direction:column;gap:12px"><p class="ro">Chargement…</p></div><div class="foot"><button class="btn" data-close>Fermer</button></div>`,true);
+  let list=[];
+  const draw=async()=>{
+    if(mayAnswer) await loadMyBikes();
+    const tr=await sb.rpc("bike_census_totals");if(tr.error){fail(tr.error,"Recensement indisponible");return;}
+    const tot=tr.data||[];
+    if(can.admin(u)){const lr=await sb.rpc("bike_census_list");list=lr.error?[]:(lr.data||[]);}
+    const box=$("#bBody");if(!box)return;
+    const m=S.bikeMine||{adult_bikes:0,kid_bikes:0,scooters:0,stroller:false,other:""};
+    const step=(k,l,v)=>`<div class="bk-row"><span>${l}</span><span class="bk-step"><button type="button" class="btn" data-k="${k}" data-d="-1" aria-label="${l} : un de moins">−</button><output id="bk_${k}" aria-live="polite">${v}</output><button type="button" class="btn" data-k="${k}" data-d="1" aria-label="${l} : un de plus">+</button></span></div>`;
+    let h="";
+    if(mayAnswer){const home=homeLabel(u);
+      h+=`<div class="box"><h3>Mon foyer${home?" · "+esc(home):""}</h3>
+      ${S.bikeMine?`<p class="ok">Réponse enregistrée le ${esc(frDate(S.bikeMine.updated_at))}. Vous pouvez la modifier à tout moment.</p>`:`<p class="ro">Une seule réponse par foyer : si quelqu'un de votre foyer a déjà répondu, inutile de recommencer.</p>`}
+      ${step("adult","Vélos adultes",m.adult_bikes)}${step("kid","Vélos enfants",m.kid_bikes)}${step("scooter","Trottinettes",m.scooters)}
+      <div class="bk-row"><span>Besoin d'une place poussette</span><span class="seg" id="bkStroller" role="group" aria-label="Besoin d'une place poussette"><button type="button" data-v="1" aria-pressed="${!!m.stroller}">Oui</button><button type="button" data-v="0" aria-pressed="${!m.stroller}">Non</button></span></div>
+      <div class="field"><label for="bkOther">Autres besoins (vélo cargo, remorque, vélo électrique, draisienne…)</label><textarea id="bkOther" maxlength="300" style="min-height:60px">${esc(m.other||"")}</textarea></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="bkSave">${S.bikeMine?"Mettre à jour":"Envoyer ma réponse"}</button>${S.bikeMine?`<button type="button" class="btn" id="bkDel">Retirer ma réponse</button>`:""}</div>
+      <p class="ro">Seul le Conseil syndical voit le détail par foyer. Les voisins ne voient que les totaux.</p></div>`;}
+    const rows=tot.filter(t=>t.local!=="?"||can.admin(u));
+    h+=`<div class="box"><h3>Ce que la résidence a déclaré</h3>`+(rows.length?`<div class="bk-scroll"><table class="bk-tbl"><thead><tr><th>Local</th><th>Foyers</th><th>Vélos adultes</th><th>Vélos enfants</th><th>Trott.</th><th>Pouss.</th></tr></thead><tbody>`+
+      rows.map(t=>{const c=BIKE_CAP[t.local];return `<tr><td>${esc(BIKE_LOCAL[t.local]||t.local)}</td><td>${t.households}</td><td>${t.adult_bikes}</td><td>${t.kid_bikes}</td><td>${t.scooters}</td><td>${t.strollers}</td></tr>`+(c?`<tr class="cap"><td>Places prévues</td><td></td><td>${c.adult}</td><td>${c.kid}</td><td>${c.scooter}</td><td>${c.stroller}</td></tr>`:"");}).join("")+
+      `</tbody></table></div><p class="ro">Le local du hall B-C sert aux cages B et C, celui du hall A à la cage A. Les places prévues sont celles de l'aménagement retenu.</p>`:`<p class="ro">Aucune réponse pour l'instant.</p>`)+`</div>`;
+    if(can.admin(u)) h+=`<div class="box"><h3>Détail par foyer (Conseil syndical)</h3>`+(list.length?`<div class="bk-scroll"><table class="bk-tbl"><thead><tr><th>Nom</th><th>Logement</th><th>Adultes</th><th>Enfants</th><th>Trott.</th><th>Poussette</th><th>Autres</th><th>Mis à jour</th></tr></thead><tbody>`+
+      list.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(homeLabel(r))}</td><td>${r.adult_bikes}</td><td>${r.kid_bikes}</td><td>${r.scooters}</td><td>${r.stroller?"Oui":"Non"}</td><td class="txt">${esc(r.other)}</td><td>${esc(frDate(r.updated_at))}</td></tr>`).join("")+
+      `</tbody></table></div><div><button type="button" class="btn" id="bkCsv">Export CSV</button></div>`:`<p class="ro">Aucune réponse pour l'instant.</p>`)+
+      `<p class="ro">Lien à partager aux voisins : <b>${esc(location.origin+location.pathname)}#velos</b></p></div>`;
+    box.innerHTML=h;
+    box.querySelectorAll(".bk-step .btn").forEach(b=>b.onclick=()=>{const o=$("#bk_"+b.dataset.k);o.value=o.textContent=String(Math.max(0,Math.min(10,Number(o.textContent)+Number(b.dataset.d))));});
+    box.querySelectorAll("#bkStroller button").forEach(b=>b.onclick=()=>box.querySelectorAll("#bkStroller button").forEach(x=>x.setAttribute("aria-pressed",x===b)));
+    $("#bkSave")&&($("#bkSave").onclick=async e=>{e.target.disabled=true;
+      const n=k=>Number($("#bk_"+k).textContent)||0;
+      const {error}=await sb.rpc("set_bike_census",{p_adult:n("adult"),p_kid:n("kid"),p_scooter:n("scooter"),p_stroller:box.querySelector('#bkStroller button[data-v="1"]').getAttribute("aria-pressed")==="true",p_other:$("#bkOther").value.trim().slice(0,300)});
+      if(error){e.target.disabled=false;fail(error,"Réponse non enregistrée");return;}
+      toast("Merci, votre réponse est enregistrée.");await draw();renderNotices();});
+    $("#bkDel")&&($("#bkDel").onclick=async e=>{
+      if(e.target.dataset.sure!=="1"){e.target.dataset.sure="1";e.target.textContent="Confirmer le retrait";return;}
+      e.target.disabled=true;const {error}=await sb.rpc("delete_my_bike_census");
+      if(error){e.target.disabled=false;fail(error,"Retrait impossible");return;}
+      toast("Votre réponse a été retirée.");await draw();renderNotices();});
+    $("#bkCsv")&&($("#bkCsv").onclick=()=>{
+      const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+      const cols=["Nom","Logement","Velos adultes","Velos enfants","Trottinettes","Poussette","Autres","Mis a jour"];
+      const csv="﻿"+cols.join(";")+"\r\n"+list.map(r=>[r.name,homeLabel(r),r.adult_bikes,r.kid_bikes,r.scooters,r.stroller?"Oui":"Non",r.other,frDate(r.updated_at)].map(q).join(";")).join("\r\n")+"\r\n";
+      const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`recensement_velos_${today()}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);toast("Export CSV téléchargé.");});
+  };
+  draw();
+}
+
 async function exportCsv(){
   const cols=["ID","Niveau","Lieu","Titre","Categorie","Gravite","Statut","Date","Auteur","Description"];
   const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
