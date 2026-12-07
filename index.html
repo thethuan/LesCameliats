@@ -227,6 +227,30 @@ textarea.code{font-family:var(--f-mono);font-size:12px;min-height:170px}
 .pm-bar,.pm-zoom,.pm-card,.pm-legend{display:none}
 .menu-btn{display:none;position:relative}
 .menu-btn .badge{position:absolute;top:-5px;right:-5px}
+/* Page d'accueil (résidents, Conseil syndical, syndic) : les fonctions principales en tuiles */
+body.homemode .main,body.homemode #notices{display:none}
+.home{max-width:760px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-right,0px)) 32px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:18px}
+.home h2.hello{font-family:var(--f-display);font-weight:800;font-size:26px;margin:0}
+.home .h-sec{display:flex;flex-direction:column;gap:8px}
+.home .h-lbl{margin:0;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.home .todo{background:var(--warn-bg);color:var(--warn-fg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center}
+.home .todo b{display:block;color:var(--fg);font-size:14px}.home .todo span{font-size:13px}
+.home .todo .btn{margin-left:auto;flex-shrink:0}
+.home .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.home .tile{font:inherit;text-align:left;cursor:pointer;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:16px;min-height:128px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow)}
+.home .tile:hover{border-color:var(--accent)}
+.home .tile .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.home .tile b{font-family:var(--f-display);font-size:16px}
+.home .tile small{color:var(--muted);font-size:13px;margin-top:auto}
+.home .tile.big{grid-column:1 / -1;flex-direction:row;align-items:center;gap:16px;min-height:88px;background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.home .tile.big .ic{background:rgba(255,255,255,.18);color:var(--accent-ink);width:50px;height:50px}
+.home .tile.big b{font-size:19px;display:block}.home .tile.big span.sub{font-size:13px;opacity:.9}
+.home .tile .pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.home .last{font:inherit;text-align:left;cursor:pointer;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center;width:100%}
+.home .last .num{flex-shrink:0}
+.home .last b{display:block;font-size:14px}.home .last small{color:var(--muted);font-size:12px}
+.home-back{white-space:nowrap}
+#mHome{align-self:flex-start}
 .mbar{display:none}
 .btn.big{min-height:54px;font-size:16px;font-weight:700;justify-content:center;border-radius:12px}
 .pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -376,9 +400,11 @@ body.locked .main{filter:blur(9px) grayscale(.5);pointer-events:none;user-select
   </div>
 </header>
 <div id="notices"></div>
+<section class="home" id="home" hidden aria-label="Accueil"></section>
 
 <main class="main">
   <div class="mbar" id="mbar">
+    <button class="btn" type="button" id="mHome" hidden><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M15 5l-7 7 7 7"/></svg> Accueil</button>
     <button class="btn primary big" type="button" id="mNew">+ Signaler un problème</button>
     <div class="seg" id="viewSeg" role="group" aria-label="Affichage">
       <button type="button" data-v="list" aria-pressed="true">Liste des incidents</button>
@@ -557,7 +583,7 @@ async function refresh(){
   } else {S.users=[];S.inviteCode="";}
   return true;
 }
-const UI={floor:2,scope:"level",status:"active",water:"normal",zoom:1,sel:null,temp:null};
+const UI={floor:2,scope:"level",status:"active",water:"normal",zoom:1,sel:null,temp:null,view:"home"};
 
 /* ---------- Droits (RG-SEC-02 / RG-SEC-03) ---------- */
 const me=()=>S.me;
@@ -659,6 +685,7 @@ function renderHeader(){
   $("#whoName").innerHTML=`<div class="who-name"><b>${esc(u.name)}</b><small>${ROLES[u.role]}${u.isAdmin?" · Administrateur":""}${(u.role==="resident"||u.role==="pending")&&u.lot?" · "+desigShort("LOT",u.lot):""}${u.category?" · "+CATS[u.category]:""}</small></div>`;
   const pend=S.users.filter(x=>x.role==="pending").length;
   let h="";
+  if(hasHome(u)&&UI.view!=="home") h+=`<button class="btn home-back" id="aHome">Accueil</button>`;
   if(can.declare(u)) h+=`<button class="btn primary" id="aNew">+ Signaler</button>`;
   if(can.bikes(u)) h+=`<button class="btn" id="aBikes">Local vélos</button>`;
   if(can.ingest(u)) h+=`<button class="btn" id="aImp">Importer</button>`;
@@ -670,6 +697,8 @@ function renderHeader(){
   h+=`<button class="btn ghost" id="aOut">Déconnexion</button>`;
   $("#actions").innerHTML=h;
   $("#menuBadge").hidden=!(pend&&can.admin(u));$("#menuBadge").textContent=pend||"";
+  $("#aHome")&&($("#aHome").onclick=()=>goHome());
+  $("#mHome").hidden=!hasHome(u);$("#mHome").onclick=goHome;
   $("#aNotif")&&($("#aNotif").onclick=()=>openNotif());
   $("#aNew")&&($("#aNew").onclick=()=>openReport());
   $("#aBikes")&&($("#aBikes").onclick=()=>openBikes());
@@ -689,6 +718,35 @@ function renderNotices(){
   if(u.role==="contractor"){h+=`<div class="notice"><span>🔧</span><span>Vue prestataire : seuls les signalements <b>${CATS[u.category]}</b> sont visibles. Vous pouvez faire évoluer leur statut.</span></div>`;}
   $("#notices").innerHTML=h;
   $("#bkNotice")&&($("#bkNotice").onclick=()=>openBikes());
+}
+/* ---------- Page d'accueil ---------- */
+const hasHome=u=>!!u&&["resident","cs_admin","syndic"].includes(u.role);
+const ICO={plus:'<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+ map:'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
+ bike:'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M15 6h2l3 11"/><path d="M5.5 17 9 9h7l-4 8"/><path d="M8 6h3"/></svg>'};
+function goHome(){UI.view="home";hidePinCard&&hidePinCard();document.body.classList.remove("planmode");renderAll();window.scrollTo(0,0);}
+function goApp(){UI.view="app";renderAll();window.scrollTo(0,0);}
+function renderHome(){
+  const u=me(),on=hasHome(u)&&u.role!=="pending"&&UI.view==="home";
+  document.body.classList.toggle("homemode",on);$("#home").hidden=!on;
+  if(!on){$("#home").innerHTML="";return;}
+  const vt=visTickets(),c=st=>vt.filter(t=>t.status===st).length,first=String(u.name||"").split(" ")[0];
+  const mine=vt.filter(t=>t.author&&t.author===u.name).sort((a,b)=>b.date.localeCompare(a.date)||b.num-a.num)[0];
+  let h=`<h2 class="hello">Bonjour${first?" "+esc(first):""}</h2>`;
+  if(can.bikesAnswer(u)&&S.bikeMine===null)
+    h+=`<div class="h-sec"><p class="h-lbl">À faire</p><div class="todo">${ICO.bike}<div><b>Recensement du local vélos</b><span>Indiquez les besoins de votre foyer</span></div><button type="button" class="btn" id="hBikeTodo" style="background:var(--fg);color:var(--surface);border-color:var(--fg)">Répondre</button></div></div>`;
+  h+=`<div class="tiles">`;
+  if(can.declare(u)) h+=`<button type="button" class="tile big" id="hNew"><span class="ic">${ICO.plus}</span><span><b>Signaler un problème</b><span class="sub">Fuite, panne, porte, éclairage…</span></span></button>`;
+  h+=`<button type="button" class="tile" id="hTrack"><span class="ic">${ICO.map}</span><b>Suivi des signalements</b><span class="pills"><span class="pill reported">${c("reported")} signalé${c("reported")>1?"s":""}</span><span class="pill in_progress">${c("in_progress")} en cours</span></span></button>`;
+  if(can.bikes(u)) h+=`<button type="button" class="tile" id="hBikes"><span class="ic" style="background:var(--resolved-soft);color:var(--resolved)">${ICO.bike}</span><b>Local vélos</b><small>${S.bikeMine?"Votre réponse est enregistrée":can.bikesAnswer(u)?"À répondre":"Besoins des foyers, places"}</small></button>`;
+  h+=`</div>`;
+  if(mine) h+=`<div class="h-sec"><p class="h-lbl">Mon dernier signalement</p><button type="button" class="last" id="hLast"><span class="num ${mine.status}">${mine.num}</span><span><b>${esc(mine.title)}</b><small>${STAT[mine.status]} · ${fmtDate(mine.date)}</small></span></button></div>`;
+  $("#home").innerHTML=h;
+  $("#hBikeTodo")&&($("#hBikeTodo").onclick=()=>openBikes());
+  $("#hNew")&&($("#hNew").onclick=()=>openReport());
+  $("#hTrack").onclick=goApp;
+  $("#hBikes")&&($("#hBikes").onclick=()=>openBikes());
+  $("#hLast")&&($("#hLast").onclick=()=>{UI.floor=mine.floor;goApp();openTicket(mine.num);});
 }
 function renderLevels(){
   const vt=visTickets();
@@ -738,7 +796,7 @@ function renderList(){
     </div></li>`).join("");
   $("#list").querySelectorAll(".item").forEach(li=>{const go=()=>{const t=S.tickets.find(x=>x.num===Number(li.dataset.n));if(t&&t.floor!==UI.floor){UI.floor=t.floor;renderAll();}openTicket(Number(li.dataset.n));};li.onclick=go;li.onkeydown=e=>{if(e.key==="Enter")go();};});
 }
-function renderAll(){const lk=me().role==="pending";$("#helpFab").hidden=lk;document.body.classList.toggle("locked",lk);$("#lock").hidden=!lk;renderHeader();renderNotices();renderLevels();renderPlanHead();drawPlan();renderPins();renderKpis();renderList();}
+function renderAll(){const lk=me().role==="pending";$("#helpFab").hidden=lk;document.body.classList.toggle("locked",lk);$("#lock").hidden=!lk;renderHeader();renderHome();renderNotices();renderLevels();renderPlanHead();drawPlan();renderPins();renderKpis();renderList();}
 
 /* ---------- Feuilles ---------- */
 function openSheet(html,wide){
@@ -856,7 +914,7 @@ function routeHash(){
   const u=me();if(!u||u.role==="pending")return false;
   const saved=pendingRoute(),h=/^#t\d+$|^#admin$|^#velos$/.test(location.hash)?location.hash:saved;
   let done=false;
-  if(/^#t\d+$/.test(h)){const n=+h.slice(2);if(S.tickets.some(t=>t.num===n)){openTicket(n);done=true;}else toast("Ce signalement n'est plus visible.");}
+  if(/^#t\d+$/.test(h)){const n=+h.slice(2);if(S.tickets.some(t=>t.num===n)){if(UI.view==="home"){UI.view="app";renderAll();}openTicket(n);done=true;}else toast("Ce signalement n'est plus visible.");}
   else if(h==="#admin"&&can.admin(u)){openAdmin();done=true;}
   else if(h==="#velos"&&can.bikes(u)){openBikes();done=true;}
   if(location.hash) history.replaceState(null,"",location.pathname+location.search);
@@ -1360,7 +1418,7 @@ function gate(html,withOut){
   g.hidden=false;document.body.classList.add("gated");$("#gOut")&&($("#gOut").onclick=signOut);
 }
 function ungate(){const g=$("#gate");g.hidden=true;g.innerHTML="";document.body.classList.remove("gated");}
-async function signOut(){$("#layer").innerHTML="";try{await sb.auth.signOut();}catch(e){}S.me=null;S.tickets=[];S.users=[];S.bikeMine=undefined;showLogin();}
+async function signOut(){$("#layer").innerHTML="";try{await sb.auth.signOut();}catch(e){}S.me=null;S.tickets=[];S.users=[];S.bikeMine=undefined;UI.view="home";showLogin();}
 function showLogin(msg){
   gate(`<h2>Connexion</h2><p class="ro">Saisissez votre adresse e-mail : vous recevrez un lien de connexion. Aucun mot de passe à retenir.</p>
    ${msg?`<p class="err">${esc(msg)}</p>`:""}
@@ -1841,12 +1899,12 @@ async function openBikes(){
       const pref=(box.querySelector('#bkPref button[aria-pressed="true"]')||{}).dataset?.v||"any";
       const {error}=await sb.rpc("set_bike_census",{p_adult:n("adult"),p_e:Math.min(n("e"),n("adult")),p_pref:pref,p_kid:n("kid"),p_scooter:n("scooter"),p_stroller:box.querySelector('#bkStroller button[data-v="1"]').getAttribute("aria-pressed")==="true",p_other:$("#bkOther").value.trim().slice(0,300)});
       if(error){e.target.disabled=false;fail(error,"Réponse non enregistrée");return;}
-      toast("Merci, votre réponse est enregistrée.");await draw();renderNotices();});
+      toast("Merci, votre réponse est enregistrée.");await draw();renderNotices();renderHome();});
     $("#bkDel")&&($("#bkDel").onclick=async e=>{
       if(e.target.dataset.sure!=="1"){e.target.dataset.sure="1";e.target.textContent="Confirmer le retrait";return;}
       e.target.disabled=true;const {error}=await sb.rpc("delete_my_bike_census");
       if(error){e.target.disabled=false;fail(error,"Retrait impossible");return;}
-      toast("Votre réponse a été retirée.");await draw();renderNotices();});
+      toast("Votre réponse a été retirée.");await draw();renderNotices();renderHome();});
     $("#bkCsv")&&($("#bkCsv").onclick=()=>{
       const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
       const cols=["Nom","Logement","Velos adultes","Dont electriques","Local prefere","Velos enfants","Trottinettes","Poussette","Autres","Mis a jour"];
