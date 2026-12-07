@@ -179,3 +179,13 @@ L'administrateur les dépose dans *Administration > Guides illustrés* ; ils s'a
   seul le Conseil syndical voit le **détail par foyer** (nom, logement) et peut l'exporter en CSV. Le syndic et les prestataires ne répondent pas.
 * Les places prévues (hall B-C ; 2e sous-sol : 24 places dont 10 au sol) sont dans la constante `BIKE_CAP` de `index.html`, à ajuster si l'aménagement change.
 * Le patch peut être relancé sans danger, même si une version précédente (sans vélos électriques) a déjà été passée : il ajoute les colonnes manquantes.
+
+## Page d'accueil (07/12/2026)
+
+* Résidents, Conseil syndical et syndic arrivent sur une **page d'accueil** : « Bonjour … », bloc **À faire**
+  (recensement du local vélos tant que le foyer n'a pas répondu), grande tuile **Signaler un problème**,
+  tuiles **Suivi des signalements** (nombre de signalés et en cours ; ouvre la liste et le plan) et **Local vélos**,
+  puis **Mon dernier signalement** avec son statut.
+* Retour à l'accueil : bouton « Accueil » dans le menu, et « ‹ Accueil » en haut de la liste sur téléphone.
+  Les prestataires arrivent toujours directement sur la liste des incidents. Un lien `#t12` ouvre directement le signalement.
+* Aucun changement dans la base de données.
