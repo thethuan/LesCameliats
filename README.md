@@ -189,3 +189,18 @@ L'administrateur les dépose dans *Administration > Guides illustrés* ; ils s'a
 * Retour à l'accueil : bouton « Accueil » dans le menu, et « ‹ Accueil » en haut de la liste sur téléphone.
   Les prestataires arrivent toujours directement sur la liste des incidents. Un lien `#t12` ouvre directement le signalement.
 * Aucun changement dans la base de données.
+
+## Suppression de compte (10/12/2026)
+
+Patch : `supabase/patches/2026-12-10_suppression_compte.sql` (à lancer une fois dans le SQL Editor,
+**avant** de publier le nouvel `index.html` ; déjà inclus dans `schema.sql`).
+
+* *Menu › Mon compte* affiche ses informations et un bouton « Supprimer mon compte »
+  (double appui pour confirmer). L'administrateur ne peut pas supprimer son propre compte.
+* *Administration › Retirer* (et « Refuser » une demande) fait désormais le même effacement complet.
+* Effacés : la fiche, le compte de connexion (e-mail, identité Google), les notifications,
+  les préférences et la réponse au recensement vélos. Conservés : les signalements, avec leurs photos,
+  signés « Ancien résident » ; dans le journal, le nom devient « Ancien résident ».
+
+Test : `psql -d ftest -f supabase/tests/09_suppression_compte.sql` (base neuve : 00, 00b, puis
+`schema.sql` sans la ligne `create extension … pg_net`).

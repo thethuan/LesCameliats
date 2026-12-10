@@ -694,6 +694,7 @@ function renderHeader(){
   if(can.admin(u)) h+=`<button class="btn" id="aAdm">Administration${pend?`<span class="badge" aria-label="${pend} demandes">${pend}</span>`:""}</button>`;
   if(can.trash(u)) h+=`<button class="btn" id="aHist">Historique</button>`;
   if(can.notify(u)) h+=`<button class="btn" id="aNotif" aria-label="Notifications" title="Notifications" style="padding-inline:11px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>`;
+  h+=`<button class="btn" id="aAcct">Mon compte</button>`;
   h+=`<button class="btn ghost" id="aOut">Déconnexion</button>`;
   $("#actions").innerHTML=h;
   $("#menuBadge").hidden=!(pend&&can.admin(u));$("#menuBadge").textContent=pend||"";
@@ -708,6 +709,7 @@ function renderHeader(){
   $("#aPrint")&&($("#aPrint").onclick=()=>window.print());
   $("#aAdm")&&($("#aAdm").onclick=openAdmin);
   $("#aHist")&&($("#aHist").onclick=()=>openHistory("trash"));
+  $("#aAcct").onclick=openAccount;
   $("#aOut").onclick=signOut;
 }
 function renderNotices(){
@@ -1419,9 +1421,9 @@ function gate(html,withOut){
 }
 function ungate(){const g=$("#gate");g.hidden=true;g.innerHTML="";document.body.classList.remove("gated");}
 async function signOut(){$("#layer").innerHTML="";try{await sb.auth.signOut();}catch(e){}S.me=null;S.tickets=[];S.users=[];S.bikeMine=undefined;UI.view="home";showLogin();}
-function showLogin(msg){
+function showLogin(msg,info){
   gate(`<h2>Connexion</h2><p class="ro">Saisissez votre adresse e-mail : vous recevrez un lien de connexion. Aucun mot de passe à retenir.</p>
-   ${msg?`<p class="err">${esc(msg)}</p>`:""}
+   ${msg?`<p class="err">${esc(msg)}</p>`:""}${info?`<div class="box"><p style="margin:0">${esc(info)}</p></div>`:""}
    <form id="fLog" novalidate>
     <div class="field"><label for="sMail">Adresse e-mail</label><input id="sMail" type="email" autocomplete="email" inputmode="email" placeholder="prenom.nom@exemple.fr"></div>
     <p class="err" id="lErr" hidden></p>
@@ -1543,10 +1545,38 @@ function openPrivacy(){
     <h3>Qui y a accès ?</h3><ul><li>Le Conseil syndical et le syndic voient tous les signalements, le nom de leur auteur et la liste des comptes.</li><li>Un résident voit tous les signalements de la résidence, sans le nom de leur auteur (sauf les siens). Pour un incident dans le logement d'un autre résident, il voit seulement la catégorie, la gravité, le statut, la date et l'étage.</li><li>Un prestataire ne voit que les signalements de sa spécialité.</li><li>Un compte en attente de validation ne voit aucun signalement.</li></ul>
     <h3>Notifications</h3><p>Si un membre du Conseil syndical ou le syndic active les notifications, l'adresse technique de son appareil est conservée pour les lui envoyer, jusqu'à ce qu'il les désactive ou retire son compte. Les notifications ne citent jamais le nom de l'auteur d'un signalement ; leur contenu est chiffré jusqu'à l'appareil.</p>
     <h3>Où sont-elles conservées ?</h3><p>Dans une base de données hébergée par Supabase, dans l'Union européenne. Les plans et les photos sont rangés dans un espace de stockage privé du même hébergeur : ils ne sont servis qu'aux personnes autorisées à voir le signalement, par des liens valables une heure. Les pages de l'application sont servies par GitHub Pages, qui ne reçoit aucune de ces données. L'envoi des e-mails de connexion est assuré par Brevo, société française. Si vous choisissez « Continuer avec Google », Google transmet à l'application votre adresse e-mail et votre nom pour vous identifier ; sinon, Google n'intervient pas. Un jeton de session est gardé dans ce navigateur pour vous éviter de vous reconnecter.</p>
-    <h3>Combien de temps ?</h3><p>Un signalement supprimé est placé dans une corbeille que seul le Conseil syndical peut consulter ; il y reste jusqu'à sa suppression définitive par le Conseil syndical, qui efface en même temps ses photos. L'auteur d'un signalement peut retirer lui-même une photo qu'il a jointe. Un journal des modifications (date, auteur de l'action, numéro du signalement) est tenu et n'est visible que du Conseil syndical. Votre compte est supprimé à votre demande ou à votre départ de la résidence. Les signalements sont conservés le temps utile au suivi technique de l'immeuble, puis supprimés par le Conseil syndical.</p>
-    <h3>Vos droits</h3><p>Vous pouvez demander l'accès à vos données, leur rectification ou leur effacement en vous adressant à ${c}. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>
+    <h3>Combien de temps ?</h3><p>Un signalement supprimé est placé dans une corbeille que seul le Conseil syndical peut consulter ; il y reste jusqu'à sa suppression définitive par le Conseil syndical, qui efface en même temps ses photos. L'auteur d'un signalement peut retirer lui-même une photo qu'il a jointe. Un journal des modifications (date, auteur de l'action, numéro du signalement) est tenu et n'est visible que du Conseil syndical. Vous pouvez supprimer votre compte vous-même (Menu › Mon compte) ; le Conseil syndical le supprime aussi à votre départ de la résidence. Votre nom, votre adresse e-mail, votre logement, votre compte de connexion, vos réglages de notification et votre réponse au recensement du local vélos sont alors effacés. Vos signalements restent pour le suivi de l'immeuble, avec leurs photos, signés « Ancien résident ». Les signalements sont conservés le temps utile au suivi technique de l'immeuble, puis supprimés par le Conseil syndical.</p>
+    <h3>Vos droits</h3><p>Vous pouvez supprimer votre compte à tout moment depuis Menu › Mon compte. Vous pouvez aussi demander l'accès à vos données, leur rectification ou leur effacement en vous adressant à ${c}. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>
    </div>
    <div class="foot"><button class="btn" data-close>Fermer</button></div>`,true);
+}
+
+/* ---------- Mon compte : informations et suppression (RGPD) ---------- */
+function openAccount(){
+  const u=me();if(!u)return;
+  const where=u.lot?`${desigLong("LOT",u.lot)} · Cage ${esc(u.cage)}${floorOf(u.floor)?" · "+floorOf(u.floor).label:""}`:"";
+  const del=u.isAdmin
+    ?`<p class="ro">Vous êtes l'administrateur de l'application : votre compte ne peut pas être supprimé depuis l'application.</p>`
+    :`<p style="margin:0">Vous pouvez supprimer votre compte à tout moment. Votre nom, votre adresse e-mail et votre logement sont effacés et vous ne pourrez plus vous connecter. Vos signalements restent pour le suivi de l'immeuble, avec leurs photos, signés « Ancien résident ».</p>
+     <button class="btn danger" type="button" id="acDel" style="align-self:flex-start;min-height:44px">Supprimer mon compte</button>
+     <p class="ro" id="acMsg" hidden></p>`;
+  openSheet(head("Mon compte","Vos informations dans l'application.")+`
+   <div class="box"><div><b>${esc(u.name)}</b></div>${u.email?`<div class="ro">${esc(u.email)}</div>`:""}
+    <div class="ro">${ROLES[u.role]}${u.residentType?" · "+esc(u.residentType):""}${where?" · "+where:""}</div>
+    <p class="ro" style="margin:0">Pour corriger ces informations, adressez-vous au Conseil syndical.</p></div>
+   <div class="box"><h3>Supprimer mon compte</h3>${del}</div>
+   <div class="foot"><button class="btn" data-close>Fermer</button></div>`);
+  const b=$("#acDel");if(!b)return;
+  b.onclick=async()=>{
+    if(!b.dataset.sure){b.dataset.sure="1";b.textContent="Confirmer : suppression définitive";b.classList.add("primary");b.style.background="var(--reported)";b.style.borderColor="var(--reported)";b.style.color="#fff";
+      const m=$("#acMsg");m.hidden=false;m.textContent="Appuyez encore pour confirmer. C'est définitif : pour revenir, il faudra refaire une demande d'accès.";return;}
+    b.disabled=true;b.textContent="Suppression…";
+    const {error}=await sb.rpc("delete_my_account");
+    if(error){b.disabled=false;b.textContent="Supprimer mon compte";delete b.dataset.sure;fail(error,"Suppression impossible");return;}
+    $("#layer").innerHTML="";S.me=null;S.tickets=[];S.users=[];S.bikeMine=undefined;UI.view="home";$("#helpFab").hidden=true;
+    try{await sb.auth.signOut({scope:"local"});}catch(e){}
+    showLogin("","Votre compte a été supprimé. Vos signalements restent visibles pour le suivi de l'immeuble, sans votre nom.");
+  };
 }
 
 /* ---------- Administration CS (RG-SSO-03/04) ---------- */
@@ -1604,14 +1634,14 @@ function openAdmin(){
    <div class="box"><h3>Guides illustrés</h3><p class="ro">Déposez les fichiers <b>guide_residents.html</b> et <b>guide_conseil.html</b>. Ils sont rangés avec les plans, dans l'espace privé : seuls les comptes validés peuvent les ouvrir, depuis le lien Aide. Redéposez un fichier pour le mettre à jour.</p>
     <div class="field"><label for="aGuides">Fichiers des guides</label><input id="aGuides" type="file" accept=".html,text/html" multiple></div><p class="ro" id="aGuidesMsg"></p></div>`:""}`,true);
   const upd=async(id,patch,msg)=>{const {error}=await sb.from("profiles").update(patch).eq("id",id);if(error){fail(error,"Modification refusée");}else toast(msg);await refresh();renderAll();openAdmin();};
-  const del=async(p,msg)=>{const {error}=await sb.from("profiles").delete().eq("id",p.id);if(error){fail(error,"Suppression refusée");}else toast(msg);await refresh();renderAll();openAdmin();};
+  const del=async(p,msg)=>{const {error}=await sb.rpc("remove_member",{p_uid:p.id});if(error){fail(error,"Suppression refusée");}else toast(msg);await refresh();renderAll();openAdmin();};
   $("#layer").querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const p=S.users.find(x=>x.id===b.dataset.u);if(!p)return;
     if(b.dataset.a==="no") return del(p,`Demande de ${p.name} refusée.`);
     upd(p.id,{role:b.dataset.a,category:b.dataset.a==="contractor"?"plumbing":null},`${p.name} : accès validé (${ROLES[b.dataset.a]}).`);});
   $("#layer").querySelectorAll("[data-role]").forEach(s=>s.onchange=()=>upd(s.dataset.role,{role:s.value,category:s.value==="contractor"?"plumbing":null},"Rôle mis à jour."));
   $("#layer").querySelectorAll("[data-cat]").forEach(s=>s.onchange=()=>upd(s.dataset.cat,{category:s.value},"Spécialité mise à jour."));
   $("#layer").querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{const p=S.users.find(x=>x.id===b.dataset.rm);if(!p)return;
-    if(b.dataset.sure) return del(p,`${p.name} n'a plus accès.`);
+    if(b.dataset.sure) return del(p,`Compte de ${p.name} supprimé. Ses signalements sont signés « Ancien résident ».`);
     b.dataset.sure="1";b.textContent="Confirmer le retrait";});
   $("#aPlans")&&($("#aPlans").onchange=async e=>{const files=[...e.target.files],msg=$("#aPlansMsg");let ok=0;const bad=[];
     for(const f of files){const m=/^0?([1-9])(?!\d)/.exec(f.name);if(!m){bad.push(f.name);continue;}
