@@ -176,6 +176,27 @@ h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
 .dl dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .box{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
 .box h3{font-size:13px;font-family:var(--f-body);font-weight:700}
+/* Supervision (administrateur) */
+.sv-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sv-tile{background:var(--surface-2);border-radius:10px;padding:10px 12px}
+.sv-tile b{display:block;font-family:var(--f-display);font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}
+.sv-tile span{font-size:12px;color:var(--muted)}
+.sv-tile.late b{color:var(--reported)}
+.sv-h{font-size:12px;color:var(--muted);margin:14px 0 2px}
+.sv-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;min-height:48px;color:inherit;font:inherit;cursor:pointer}
+.sv-row:first-of-type{border-top:0}
+.sv-row .t{flex:1;min-width:0}.sv-row .t b{font-weight:600}
+.sv-row .s{display:block;font-size:12px;color:var(--muted)}
+.sv-dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--progress)}
+.sv-dot.high{background:var(--reported)}.sv-dot.low{background:var(--muted)}
+.sv-state{display:flex;gap:10px;align-items:center;border-radius:10px;padding:10px 12px;font-size:14px}
+.sv-state.ok{background:var(--resolved-soft);color:var(--resolved)}
+.sv-state.warn{background:var(--warn-bg);color:var(--warn-fg)}
+.sv-state small{display:block;font-size:12px;opacity:.9}
+.sv-bars{display:grid;grid-template-columns:44px 1fr 24px;gap:6px 8px;align-items:center;font-size:13px}
+.sv-bar{height:8px;border-radius:4px;background:var(--accent);min-width:2px}
+.sv-fold summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px;border-top:1px solid var(--line)}
+.sv-filters{display:flex;gap:8px;flex-wrap:wrap}.sv-filters>*{flex:1;min-width:120px}
 .ro{font-size:12px;color:var(--muted)}
 .req{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .req .acts{display:flex;gap:6px;flex-wrap:wrap}
@@ -599,6 +620,7 @@ const can={
  notify:u=>u.role==="cs_admin"||u.role==="syndic",
  ingest:u=>u.isAdmin===true,
  trash:u=>u.isAdmin===true,
+ supervise:u=>u.isAdmin===true,
  plans:u=>u.isAdmin===true,
  export:u=>u.role==="cs_admin"||u.role==="syndic",
  bikes:u=>["cs_admin","syndic","resident"].includes(u.role),    // recensement du local vélos : voir les totaux
@@ -698,6 +720,7 @@ function renderHeader(){
   if(can.export(u)) h+=`<button class="btn" id="aCsv">Export CSV</button>`;
   if(can.export(u)) h+=`<button class="btn" id="aPrint">Imprimer</button>`;
   if(can.admin(u)) h+=`<button class="btn" id="aAdm">Administration${pend?`<span class="badge" aria-label="${pend} demandes">${pend}</span>`:""}</button>`;
+  if(can.supervise(u)) h+=`<button class="btn" id="aSup">Supervision</button>`;
   if(can.trash(u)) h+=`<button class="btn" id="aHist">Historique</button>`;
   if(can.notify(u)) h+=`<button class="btn" id="aNotif" aria-label="Notifications" title="Notifications" style="padding-inline:11px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>`;
   h+=`<button class="btn" id="aAcct">Mon compte</button>`;
@@ -715,6 +738,7 @@ function renderHeader(){
   $("#aPrint")&&($("#aPrint").onclick=()=>window.print());
   $("#aAdm")&&($("#aAdm").onclick=openAdmin);
   $("#aHist")&&($("#aHist").onclick=()=>openHistory("trash"));
+  $("#aSup")&&($("#aSup").onclick=()=>openSupervision("over"));
   $("#aAcct").onclick=openAccount;
   $("#aOut").onclick=signOut;
 }
@@ -1601,9 +1625,9 @@ function openPrivacy(){
     <h3>Quelles données ?</h3><ul><li>Votre adresse e-mail, votre nom, votre qualité (copropriétaire, locataire…), votre cage, votre étage et votre logement.</li><li>Les signalements que vous déclarez : lieu, titre, description, date, nom de l'auteur et photos jointes.</li></ul>
     <h3>Pour quoi faire ?</h3><p>Uniquement pour signaler et suivre les problèmes techniques de l'immeuble. Aucune publicité, aucune revente, aucun outil de mesure d'audience. Ce traitement repose sur l'intérêt légitime de la copropriété à entretenir l'immeuble.</p>
     <h3>Qui y a accès ?</h3><ul><li>Le Conseil syndical et le syndic voient tous les signalements, le nom de leur auteur et la liste des comptes.</li><li>Un résident voit tous les signalements de la résidence, sans le nom de leur auteur (sauf les siens). Pour un incident dans le logement d'un autre résident, il voit seulement la catégorie, la gravité, le statut, la date et l'étage.</li><li>Un prestataire ne voit que les signalements de sa spécialité.</li><li>Un compte en attente de validation ne voit aucun signalement.</li></ul>
-    <h3>Notifications</h3><p>Si un membre du Conseil syndical ou le syndic active les notifications, l'adresse technique de son appareil est conservée pour les lui envoyer, jusqu'à ce qu'il les désactive ou retire son compte. Les notifications ne citent jamais le nom de l'auteur d'un signalement ; leur contenu est chiffré jusqu'à l'appareil.</p>
+    <h3>Notifications</h3><p>Si un membre du Conseil syndical ou le syndic active les notifications, l'adresse technique de son appareil est conservée pour les lui envoyer, jusqu'à ce qu'il les désactive ou retire son compte. Les notifications ne citent jamais le nom de l'auteur d'un signalement ; leur contenu est chiffré jusqu'à l'appareil. Pour vérifier qu'elles fonctionnent, l'application garde seulement, pour chaque envoi, la date et le nombre d'appareils atteints ou en échec, sans contenu ni destinataire, pendant 30 jours.</p>
     <h3>Où sont-elles conservées ?</h3><p>Dans une base de données hébergée par Supabase, dans l'Union européenne. Les plans et les photos sont rangés dans un espace de stockage privé du même hébergeur : ils ne sont servis qu'aux personnes autorisées à voir le signalement, par des liens valables une heure. Les pages de l'application sont servies par GitHub Pages, qui ne reçoit aucune de ces données. L'envoi des e-mails de connexion est assuré par Brevo, société française. Si vous choisissez « Continuer avec Google », Google transmet à l'application votre adresse e-mail et votre nom pour vous identifier ; sinon, Google n'intervient pas. Un jeton de session est gardé dans ce navigateur pour vous éviter de vous reconnecter.</p>
-    <h3>Combien de temps ?</h3><p>Un signalement supprimé est placé dans une corbeille que seul le Conseil syndical peut consulter ; il y reste jusqu'à sa suppression définitive par le Conseil syndical, qui efface en même temps ses photos. L'auteur d'un signalement peut retirer lui-même une photo qu'il a jointe. Un journal des modifications (date, auteur de l'action, numéro du signalement) est tenu et n'est visible que du Conseil syndical. Vous pouvez supprimer votre compte vous-même (Menu › Mon compte) ; le Conseil syndical le supprime aussi à votre départ de la résidence. Votre nom, votre adresse e-mail, votre logement, votre compte de connexion, vos réglages de notification et votre réponse au recensement du local vélos sont alors effacés. Vos signalements restent pour le suivi de l'immeuble, avec leurs photos, signés « Ancien résident ». Les signalements sont conservés le temps utile au suivi technique de l'immeuble, puis supprimés par le Conseil syndical.</p>
+    <h3>Combien de temps ?</h3><p>Un signalement supprimé est placé dans une corbeille que seul le Conseil syndical peut consulter ; il y reste jusqu'à sa suppression définitive par le Conseil syndical, qui efface en même temps ses photos. L'auteur d'un signalement peut retirer lui-même une photo qu'il a jointe. Un journal des modifications (date, auteur de l'action, numéro du signalement) est tenu ; il n'est visible que de l'administrateur de l'application et chaque ligne est effacée au bout de 12 mois. Vous pouvez supprimer votre compte vous-même (Menu › Mon compte) ; le Conseil syndical le supprime aussi à votre départ de la résidence. Votre nom, votre adresse e-mail, votre logement, votre compte de connexion, vos réglages de notification et votre réponse au recensement du local vélos sont alors effacés. Vos signalements restent pour le suivi de l'immeuble, avec leurs photos, signés « Ancien résident ». Les signalements sont conservés le temps utile au suivi technique de l'immeuble, puis supprimés par le Conseil syndical.</p>
     <h3>Vos droits</h3><p>Vous pouvez supprimer votre compte à tout moment depuis Menu › Mon compte. Vous pouvez aussi demander l'accès à vos données, leur rectification ou leur effacement en vous adressant à ${c}. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>
    </div>
    <div class="foot"><button class="btn" data-close>Fermer</button></div>`,true);
@@ -1672,6 +1696,118 @@ async function openHistory(tab){
     const {error}=await sb.from("tickets").delete().eq("num",num);
     if(error){fail(error,"Suppression impossible");return;}
     openHistory("trash");toast(`Signalement #${b.dataset.purge} supprimé définitivement.`);});
+}
+/* ---------- Supervision (administrateur seul) ---------- */
+const SV={late1:7,late2:30,avgDays:90,purged:false};
+const dayMs=864e5,daysSince=d=>Math.max(0,Math.floor((Date.now()-new Date(d).getTime())/dayMs));
+function openTicketFrom(n){const t=S.tickets.find(x=>x.num===n);if(!t){toast("Ce signalement n'existe plus (corbeille ou supprimé).");return;}
+  closeSheet();if(!onFloor(t,UI.floor)){UI.floor=t.floor;renderAll();}openTicket(n);}
+async function openSupervision(tab){
+  const u=me();if(!can.supervise(u))return;tab=tab||"over";
+  if(!SV.purged){SV.purged=true;sb.rpc("admin_purge_old_log").then(()=>{},()=>{});}
+  const tabs=`<div class="seg" id="svTabs" role="group" aria-label="Rubrique" style="display:flex">${[["over","Aperçu"],["log","Journal"],["push","Notifications"]].map(([k,l])=>`<button data-t="${k}" aria-pressed="${tab===k}" style="flex:1;min-height:40px">${l}</button>`).join("")}</div>`;
+  const shell=body=>{openSheet(head("Supervision","Réservé à l'administrateur.")+tabs+`<div id="svBody" style="display:flex;flex-direction:column;gap:8px">${body}</div><div class="foot"><button class="btn" data-close>Fermer</button></div>`,true);
+    $("#svTabs").querySelectorAll("button").forEach(b=>b.onclick=()=>openSupervision(b.dataset.t));};
+  shell(`<p class="ro">Chargement…</p>`);
+  if(tab==="over")return svOverview(u);
+  if(tab==="log")return svJournal({});
+  return svPush();
+}
+async function svOverview(u){
+  const lg=await sb.from("ticket_log").select("ticket_num,at,action,detail").in("action",["created","status"]).order("at",{ascending:false}).limit(3000);
+  if(lg.error){fail(lg.error,"Supervision indisponible");return;}
+  const log=lg.data||[],tk=S.tickets.filter(t=>!t.masked),byNum={};tk.forEach(t=>byNum[t.num]=t);
+  const created={};log.forEach(l=>{if(l.action==="created")created[l.ticket_num]=l.at;});
+  const start=n=>created[n]||(byNum[n]&&byNum[n].date);
+  const since={};log.forEach(l=>{if(l.action==="status"&&since[l.ticket_num]===undefined)since[l.ticket_num]=l.at;});
+  /* délais moyens sur 3 mois : première sortie de « Signalé », puis passage à « Résolu » */
+  const take=[],solve=[],firstOut={};
+  log.slice().reverse().forEach(l=>{if(l.action!=="status")return;const [a,b]=String(l.detail).split(" > ");const s0=start(l.ticket_num);if(!s0||daysSince(l.at)>SV.avgDays)return;
+    const d=(new Date(l.at)-new Date(s0))/dayMs;if(d<0)return;
+    if(a==="reported"&&!firstOut[l.ticket_num]){firstOut[l.ticket_num]=1;take.push(d);}
+    if(b==="resolved")solve.push(d);});
+  const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length)+" j":"—";
+  const open=tk.filter(t=>t.status!=="resolved");
+  const late=open.map(t=>{const ref=t.status==="reported"?start(t.num):(since[t.num]||start(t.num));const d=daysSince(ref);
+      return {t,d,late:t.status==="reported"?d>SV.late1:d>SV.late2};}).filter(x=>x.late)
+    .sort((a,b)=>(b.t.urgency==="high")-(a.t.urgency==="high")||b.d-a.d);
+  const pend=(S.users||[]).filter(x=>x.role==="pending");
+  const oldest=pend.length?Math.max(...pend.map(p=>daysSince(p.requested))):0;
+  const floors=FLOORS.slice().sort((a,b)=>a.id-b.id).map(f=>[f,open.filter(t=>onFloor(t,f.id)).length]).filter(x=>x[1]);
+  const maxF=Math.max(1,...floors.map(x=>x[1]));
+  const cats=Object.keys(CATS).map(k=>[k,open.filter(t=>t.category===k).length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+  const rows=late.map(({t,d})=>`<button type="button" class="sv-row" data-n="${t.num}"><span class="sv-dot ${t.urgency}" aria-label="Urgence ${URG[t.urgency]}"></span><span class="t"><b>#${t.num}</b> ${esc(t.title)}<span class="s">${[t.floor,...(t.extra||[]).map(e=>e.floor)].filter((v,i,a)=>a.indexOf(v)===i).map(f=>SHORT[f]).join(", ")} · ${STAT[t.status]} depuis ${d} j${t.osNumber?" · "+esc(t.osNumber):""}</span></span><span aria-hidden="true">›</span></button>`).join("");
+  $("#svBody").innerHTML=`
+   <div class="sv-tiles">
+    <div class="sv-tile"><b>${open.length}</b><span>Ouverts</span></div>
+    <div class="sv-tile ${late.length?"late":""}"><b>${late.length}</b><span>En retard</span></div>
+    <div class="sv-tile"><b>${avg(take)}</b><span>Prise en charge (moyenne 3 mois)</span></div>
+    <div class="sv-tile"><b>${avg(solve)}</b><span>Résolution (moyenne 3 mois)</span></div>
+   </div>
+   <div class="sv-h">À traiter · signalés depuis plus de ${SV.late1} j, en cours depuis plus de ${SV.late2} j</div>
+   <div>${rows||`<p class="ro" style="margin:6px 0">Aucun signalement en retard.</p>`}
+    ${pend.length?`<button type="button" class="sv-row" id="svPend"><span class="sv-dot" style="background:var(--accent)"></span><span class="t" style="color:var(--accent)"><b>${pend.length} inscription${pend.length>1?"s":""} à valider</b><span class="s">La plus ancienne attend depuis ${oldest} j</span></span><span aria-hidden="true">›</span></button>`:""}</div>
+   <details class="sv-fold"><summary>Par étage et par type (signalements ouverts)</summary>
+    <div class="sv-bars" style="margin:8px 0">${floors.map(([f,n])=>`<span>${SHORT[f.id]}</span><div class="sv-bar" style="width:${Math.round(n/maxF*100)}%"></div><span>${n}</span>`).join("")||`<span></span><span class="ro">Aucun</span><span></span>`}</div>
+    <div class="meta" style="font-size:13px;margin-bottom:8px">${cats.map(([k,n])=>`<span class="tag">${CATS[k]} ${n}</span>`).join("")}</div>
+    <p class="ro" style="margin:0 0 6px">Un signalement sur plusieurs étages compte pour chacun d'eux.</p></details>`;
+  $("#svBody").querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>openTicketFrom(Number(b.dataset.n)));
+  $("#svPend")&&($("#svPend").onclick=()=>{closeSheet();openAdmin();});
+}
+async function svJournal(f){
+  let q=sb.from("ticket_log").select("*").order("at",{ascending:false}).limit(500);
+  if(f.action)q=q.eq("action",f.action);
+  if(f.who)q=q.eq("actor_name",f.who);
+  if(f.num)q=q.eq("ticket_num",f.num);
+  const [lg,ppl]=await Promise.all([q,f.people?Promise.resolve(null):sb.from("ticket_log").select("actor_name").order("at",{ascending:false}).limit(3000)]);
+  if(lg.error){fail(lg.error,"Journal indisponible");return;}
+  f.people=f.people||[...new Set(((ppl&&ppl.data)||[]).map(x=>x.actor_name))].sort((a,b)=>a.localeCompare(b,"fr"));
+  const log=lg.data||[];
+  const det=l=>l.action==="status"?String(l.detail).split(" > ").map(k=>STAT[k]||k).join(" → "):l.action==="created"?"":String(l.detail||"");
+  const label=l=>l.action==="status"?det(l):l.action==="os"?"OS "+det(l):LOGACT[l.action]||l.action;
+  const dayOf=d=>{const x=new Date(d),t=new Date();const k=x.toDateString();if(k===t.toDateString())return "Aujourd'hui";t.setDate(t.getDate()-1);if(k===t.toDateString())return "Hier";
+    return x.toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:x.getFullYear()!==new Date().getFullYear()?"numeric":undefined});};
+  let cur="",h="";
+  log.forEach(l=>{const d=dayOf(l.at);if(d!==cur){cur=d;h+=`<div class="sv-h">${d}</div>`;}
+    h+=`<button type="button" class="sv-row" data-n="${l.ticket_num}"><span class="t"><b>#${l.ticket_num}</b> ${esc(label(l))}${l.ticket_title?` <span class="ro">· ${esc(l.ticket_title)}</span>`:""}<span class="s">${esc(l.actor_name)} · ${new Date(l.at).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</span></span></button>`;});
+  $("#svBody").innerHTML=`
+   <div class="sv-filters">
+    <select id="svA" aria-label="Type d'action"><option value="">Toutes les actions</option>${Object.keys(LOGACT).map(k=>`<option value="${k}" ${f.action===k?"selected":""}>${LOGACT[k]}</option>`).join("")}</select>
+    <select id="svW" aria-label="Personne"><option value="">Toutes les personnes</option>${f.people.map(p=>`<option ${f.who===p?"selected":""}>${esc(p)}</option>`).join("")}</select>
+    <input id="svN" inputmode="numeric" placeholder="N° de signalement" aria-label="Numéro de signalement" value="${f.num||""}">
+   </div>
+   <div style="display:flex;justify-content:space-between;align-items:center"><span class="ro">${log.length} action${log.length>1?"s":""}${log.length>=500?" (les 500 plus récentes)":""} · conservées 12 mois</span><button type="button" class="btn" id="svCsv" ${log.length?"":"hidden"}>Exporter</button></div>
+   <div>${h||`<p class="ro">Aucune action pour ces filtres.</p>`}</div>`;
+  const go=()=>svJournal({people:f.people,action:$("#svA").value,who:$("#svW").value,num:Number($("#svN").value)||0});
+  $("#svA").onchange=go;$("#svW").onchange=go;$("#svN").onchange=go;
+  $("#svBody").querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>openTicketFrom(Number(b.dataset.n)));
+  $("#svCsv").onclick=()=>{const cell=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+    const csv="﻿"+[["Date","Personne","Action","N°","Signalement","Détail"],...log.map(l=>[fmtDT(l.at),l.actor_name,LOGACT[l.action]||l.action,l.ticket_num,l.ticket_title||"",det(l)])].map(r=>r.map(cell).join(";")).join("\r\n");
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`journal-les-camelias-${today()}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+    toast("Journal exporté. Ce fichier contient des noms : gardez-le pour vous.");};
+}
+async function svPush(){
+  const {data:d,error}=await sb.rpc("admin_push_summary");
+  if(error){fail(error,"Notifications indisponibles");return;}
+  const EV={new:"Nouveau signalement",urgent:"Signalement urgent",status:"Changement de statut",access:"Demande d'accès",test:"Test"};
+  const RL={admin:"Administrateur",cs_admin:"Conseil syndical",syndic:"Syndic",contractor:"Prestataires",resident:"Résidents"};
+  const recent=d.recent||[],bad=recent.filter(r=>r.failed>0);
+  const state=!d.subs?`<div class="sv-state warn"><span aria-hidden="true">!</span><div>Aucun téléphone abonné<small>Activez les notifications avec la cloche du menu.</small></div></div>`
+    :d.failed7>0?`<div class="sv-state warn"><span aria-hidden="true">!</span><div>${d.failed7} échec${d.failed7>1?"s":""} cette semaine<small>${d.subs} téléphone${d.subs>1?"s":""} · ${d.sent7} envoi${d.sent7>1?"s":""} réussi${d.sent7>1?"s":""} en 7 j</small></div></div>`
+    :`<div class="sv-state ok"><span aria-hidden="true">✓</span><div>Tout fonctionne<small>${d.subs} téléphone${d.subs>1?"s":""} · ${d.sent7} envoi${d.sent7>1?"s":""} en 7 j${recent.length?"":" · aucun envoi noté pour l'instant"}</small></div></div>`;
+  const line=r=>`<div class="sv-row" style="cursor:default"><span class="t">${EV[r.event]||esc(r.event)}<span class="s">${fmtDT(r.at)} · ${r.sent} envoyé${r.sent>1?"s":""}${r.failed?` · ${r.failed} échec${r.failed>1?"s":""}`:""}${r.gone?` · ${r.gone} téléphone${r.gone>1?"s":""} retiré${r.gone>1?"s":""}`:""}</span></span>${r.failed?`<span class="pill in_progress">Échec</span>`:""}</div>`;
+  $("#svBody").innerHTML=`${state}
+   ${d.gone7?`<p class="ro" style="margin:0">${d.gone7} téléphone${d.gone7>1?"s":""} ne répondai${d.gone7>1?"ent":"t"} plus : ${d.gone7>1?"ils ont été retirés":"il a été retiré"} automatiquement.</p>`:""}
+   ${d.subs?`<div class="sv-h">Téléphones abonnés par rôle</div><div class="meta" style="font-size:13px">${Object.entries(d.by_role||{}).map(([k,n])=>`<span class="tag">${RL[k]||esc(k)} ${n}</span>`).join("")}</div>`:""}
+   ${recent.length?`<details class="sv-fold" ${bad.length?"open":""}><summary>${bad.length?"Voir le détail des envois":"Derniers envois"}</summary><div>${recent.map(line).join("")}</div></details>`:""}
+   <button type="button" class="btn" id="svTest" style="min-height:44px">Envoyer un test sur ce téléphone</button>
+   <p class="ro" style="margin:0">Seuls des nombres sont gardés, 30 jours, sans contenu ni destinataire.</p>`;
+  $("#svTest").onclick=async e=>{e.target.disabled=true;
+    const {data:r,error:er}=await sb.functions.invoke("notify",{body:{action:"test"}});e.target.disabled=false;
+    if(er){fail(er,"Test impossible");return;}
+    const sent=(r&&r.sent)||[];
+    toast(!sent.length?"Ce téléphone n'est pas abonné : activez d'abord les notifications avec la cloche.":sent.includes("ok")?"Test envoyé. La notification arrive dans quelques secondes.":"Le test n'est pas passé.");
+    setTimeout(()=>{if($("#svTest"))svPush();},1500);};
 }
 function openAdmin(){
   const pend=S.users.filter(x=>x.role==="pending"),mem=S.users.filter(x=>x.role!=="pending");
