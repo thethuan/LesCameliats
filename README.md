@@ -229,3 +229,11 @@ Page réservée à l'administrateur : Menu › Supervision. Trois onglets.
 - **Journal** : toutes les actions, filtrables par type, personne ou numéro ; export CSV (contient des noms : à garder pour soi). Chaque ligne est effacée au bout de 12 mois (`admin_purge_old_log`, lancée à l'ouverture de la page).
 - **Notifications** : état général, téléphones abonnés comptés par rôle, derniers envois, bouton de test. La fonction `notify` note chaque envoi dans `push_log` (date, type, nombres envoyés / échecs / retirés ; ni contenu ni destinataire), effacé après 30 jours. Lecture par `admin_push_summary`.
 - Patch : `supabase/patches/2026-12-12_supervision.sql`. Test : `supabase/tests/12_supervision.sql`. La fonction `supabase/functions/notify/index.ts` doit être redéployée (elle pointe aussi vers le nouveau domaine les-camelias.fr).
+
+## Voir comme un résident (12/12/2026)
+
+Menu › Voir comme un résident (administrateur seul). Pendant 2 heures au plus, ou jusqu'à « Quitter » :
+- les lectures (requêtes GET) sont faites par la base avec les droits d'un résident de son propre logement : `my_role()` renvoie `resident`. On voit donc exactement ce qu'un résident voit : logements privés masqués, auteurs cachés, pas de liste des comptes ;
+- l'application bloque toute écriture (lecture seule) ; côté base, les écritures gardent les vrais droits, donc l'aperçu n'ouvre aucun accès nouveau ;
+- un bandeau en haut de l'écran rappelle l'aperçu et permet d'en sortir.
+- Patch : `supabase/patches/2026-12-12_apercu_resident.sql` (table `admin_view_as`, fonctions `set_view_as` et `view_as_state`). Test : `supabase/tests/13_apercu_resident.sql`.
