@@ -221,3 +221,11 @@ Le bouton « Modifier » de la fiche permet de corriger le titre, la description
 - Le Conseil syndical et le syndic peuvent modifier tous les signalements. Le lieu principal se corrige avec « Déplacer ».
 - Chaque modification est notée « Modifié » dans l'historique.
 - Base : fonction `edit_ticket` (vérifie les droits) et colonne `mine` dans `tickets_feed` (indique seulement à chacun ses propres signalements). Patch : `supabase/patches/2026-12-11_modifier_signalement.sql`. Test : `supabase/tests/11_modifier_signalement.sql`.
+
+## Supervision (12/12/2026)
+
+Page réservée à l'administrateur : Menu › Supervision. Trois onglets.
+- **Aperçu** : signalements ouverts, en retard (« Signalé » depuis plus de 7 j, « En cours » depuis plus de 30 j), délais moyens de prise en charge et de résolution sur 3 mois, inscriptions à valider. Répartition par étage et par type, repliée.
+- **Journal** : toutes les actions, filtrables par type, personne ou numéro ; export CSV (contient des noms : à garder pour soi). Chaque ligne est effacée au bout de 12 mois (`admin_purge_old_log`, lancée à l'ouverture de la page).
+- **Notifications** : état général, téléphones abonnés comptés par rôle, derniers envois, bouton de test. La fonction `notify` note chaque envoi dans `push_log` (date, type, nombres envoyés / échecs / retirés ; ni contenu ni destinataire), effacé après 30 jours. Lecture par `admin_push_summary`.
+- Patch : `supabase/patches/2026-12-12_supervision.sql`. Test : `supabase/tests/12_supervision.sql`. La fonction `supabase/functions/notify/index.ts` doit être redéployée (elle pointe aussi vers le nouveau domaine les-camelias.fr).

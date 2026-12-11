@@ -12,7 +12,7 @@
 const SB_URL = Deno.env.get("SUPABASE_URL");
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const ANON = Deno.env.get("SUPABASE_ANON_KEY");
-const SITE = "https://lescameliats.fr/";
+const SITE = "https://les-camelias.fr/";
 const CONTACT = "mailto:contact@lescameliats.fr";
 
 const CORS = {
@@ -133,10 +133,16 @@ function messageFor(event, d) {
   return { title: "Les Camélias", body: "Les notifications fonctionnent sur cet appareil.", url: SITE, tag: "test" };
 }
 
-async function sendAll(targets, message, urgent) {
+async function sendAll(targets, message, urgent, event) {
   const keys = await vapidKeys();
   const res = await Promise.allSettled((targets || []).map((t) => sendOne(t, message, keys, urgent)));
-  return res.map((r) => (r.status === "fulfilled" ? r.value : String(r.reason)));
+  const out = res.map((r) => (r.status === "fulfilled" ? r.value : String(r.reason)));
+  // Trace pour la page Supervision : seulement des nombres, jamais le contenu ni les destinataires.
+  if (out.length) {
+    const ok = out.filter((x) => x === "ok").length, gone = out.filter((x) => x === "gone").length;
+    try { await rpc("push_log_add", { p_event: event, p_sent: ok, p_failed: out.length - ok - gone, p_gone: gone }); } catch (_) { /* la trace ne bloque jamais l'envoi */ }
+  }
+  return out;
 }
 
 // ---------- Point d'entrée ----------
@@ -152,11 +158,11 @@ export async function handle(req) {
     if (p.action === "test") {                      // essai : seulement les appareils de la personne connectée
       const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
       const mine = await rpc("push_my_targets", {}, token);
-      return json({ sent: await sendAll(mine, messageFor("test", {}), false) });
+      return json({ sent: await sendAll(mine, messageFor("test", {}), false, "test") });
     }
     if (p.action === "event") {                     // appelé par la base, avec le secret partagé
       const targets = await rpc("push_targets", { p_secret: p.secret, p_event: p.event, p_actor: p.actor || null });
-      return json({ sent: await sendAll(targets, messageFor(p.event, p.data || {}), p.event === "urgent") });
+      return json({ sent: await sendAll(targets, messageFor(p.event, p.data || {}), p.event === "urgent", p.event) });
     }
     return json({ error: "action inconnue" }, 400);
   } catch (e) {
