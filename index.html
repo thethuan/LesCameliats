@@ -55,6 +55,8 @@ h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
 
 /* Bandeau */
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.viewas{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:600;padding-block:6px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.viewas button{background:var(--accent-ink);color:var(--accent);border:0;border-radius:99px;padding:4px 12px;font:inherit;min-height:32px;cursor:pointer}
 .top-in{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .brand{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
 .brand svg{flex:none}
@@ -411,6 +413,7 @@ body.locked .main{filter:blur(9px) grayscale(.5);pointer-events:none;user-select
 <body>
 
 <header class="top">
+  <div class="viewas" id="viewAsBar" hidden><span id="viewAsTxt">Aperçu résident · lecture seule</span><button type="button" id="viewAsOff">Quitter</button></div>
   <div class="top-in">
     <div class="brand">
       <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="var(--accent)"/><path d="M8 9h6v12h6V9h6v17H8z" fill="var(--accent-ink)"/></svg>
@@ -582,7 +585,14 @@ function floorDefault(f){ return f<0?{x:50,y:50}:{x:50,y:58}; }
 
 /* ---------- Base partagée (Supabase) : remplace le stockage local de la maquette ---------- */
 const CFG=window.FELLINI_CONFIG||{};
-const sb=(CFG.url&&CFG.key&&window.supabase)?window.supabase.createClient(CFG.url,CFG.key):null;
+/* Aperçu résident (administrateur) : la base lit avec les droits d'un résident ; ici, toute écriture est bloquée. */
+const VIEWAS_OK=/\/auth\/v1\/|\/storage\/v1\/object\/sign\/|\/rest\/v1\/rpc\/(set_view_as|view_as_state|my_bike_census|bike_census_totals|push_is_registered|push_public_key|get_notify_prefs)\b/;
+const sbFetch=(input,init)=>{
+  const m=String((init&&init.method)||(input&&input.method)||"GET").toUpperCase(),url=String(input&&input.url||input);
+  if(S.viewAs&&!["GET","HEAD","OPTIONS"].includes(m)&&!VIEWAS_OK.test(url))
+    return Promise.resolve(new Response(JSON.stringify({message:"Aperçu résident : lecture seule. Quittez l'aperçu pour agir.",code:"VIEWAS"}),{status:403,headers:{"Content-Type":"application/json"}}));
+  return fetch(input,init);};
+const sb=(CFG.url&&CFG.key&&window.supabase)?window.supabase.createClient(CFG.url,CFG.key,{global:{fetch:sbFetch}}):null;
 let S={me:null,tickets:[],users:[],inviteCode:"",hidden:0,bikeMine:undefined};   // bikeMine : undefined = pas encore lu, null = pas de réponse
 const rowToT=r=>({masked:r.detail===false,num:r.num,floor:r.floor,x:+r.x,y:+r.y,targetType:r.target_type,targetId:r.target_id,lotNumber:r.lot_number??undefined,room:r.room,location:r.location,title:r.title,category:r.category,urgency:r.urgency,status:r.status,date:r.date,author:r.author,description:r.description,osNumber:r.os_number,assignedContractor:r.assigned_contractor,source:r.source,photos:Array.isArray(r.photos)?r.photos:[],extra:Array.isArray(r.extra_locations)?r.extra_locations:[],mine:r.mine===true});
 const tToRow=t=>({floor:t.floor,x:t.x,y:t.y,target_type:t.targetType,target_id:String(t.targetId??""),lot_number:t.targetType==="LOT"?Number(t.lotNumber):null,room:t.room||"NONE",location:String(t.location||"").slice(0,120)||"Non précisé",title:String(t.title).slice(0,50),category:t.category,urgency:t.urgency,status:t.status||"reported",date:t.date,author:String(t.author||"").slice(0,80),description:String(t.description||"").slice(0,4000),extra_locations:(t.extra||[]).slice(0,8).map(e=>({floor:Number(e.floor),x:+(+e.x).toFixed(2),y:+(+e.y).toFixed(2),target_type:e.target_type,target_id:String(e.target_id||"").slice(0,40),location:String(e.location).slice(0,120)})),os_number:t.osNumber||"",assigned_contractor:t.assignedContractor||"",source:t.source||"app",...(t.importKey?{import_key:t.importKey}:{})});
@@ -621,6 +631,7 @@ const can={
  ingest:u=>u.isAdmin===true,
  trash:u=>u.isAdmin===true,
  supervise:u=>u.isAdmin===true,
+ viewAs:u=>u.isAdmin===true&&!S.viewAs,
  plans:u=>u.isAdmin===true,
  export:u=>u.role==="cs_admin"||u.role==="syndic",
  bikes:u=>["cs_admin","syndic","resident"].includes(u.role),    // recensement du local vélos : voir les totaux
@@ -721,6 +732,7 @@ function renderHeader(){
   if(can.export(u)) h+=`<button class="btn" id="aPrint">Imprimer</button>`;
   if(can.admin(u)) h+=`<button class="btn" id="aAdm">Administration${pend?`<span class="badge" aria-label="${pend} demandes">${pend}</span>`:""}</button>`;
   if(can.supervise(u)) h+=`<button class="btn" id="aSup">Supervision</button>`;
+  if(can.viewAs(u)) h+=`<button class="btn" id="aViewAs">Voir comme un résident</button>`;
   if(can.trash(u)) h+=`<button class="btn" id="aHist">Historique</button>`;
   if(can.notify(u)) h+=`<button class="btn" id="aNotif" aria-label="Notifications" title="Notifications" style="padding-inline:11px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></button>`;
   h+=`<button class="btn" id="aAcct">Mon compte</button>`;
@@ -739,6 +751,7 @@ function renderHeader(){
   $("#aAdm")&&($("#aAdm").onclick=openAdmin);
   $("#aHist")&&($("#aHist").onclick=()=>openHistory("trash"));
   $("#aSup")&&($("#aSup").onclick=()=>openSupervision("over"));
+  $("#aViewAs")&&($("#aViewAs").onclick=()=>setViewAs(true));
   $("#aAcct").onclick=openAccount;
   $("#aOut").onclick=signOut;
 }
@@ -1596,11 +1609,28 @@ async function enter(){
     const {data:p,error}=await sb.from("profiles").select("*").eq("id",session.user.id).maybeSingle();
     if(error){if(!S.me){gate(`<h2>Connexion impossible</h2><p>La base de données ne répond pas. Vérifiez votre connexion Internet.</p><button class="btn primary" id="gRetry">Réessayer</button>`,true);$("#gRetry").onclick=()=>enter();}return;}
     if(!p){S.me=null;showOnboarding(session.user.email);return;}
-    const first=!S.me,prevRole=S.me&&S.me.role;S.me=rowToU(p);
+    const first=!S.me,prevRole=S.me&&S.me.role;S.me=rowToU(p);S.viewAs=null;
+    if(S.me.isAdmin){const {data:until}=await sb.rpc("view_as_state");if(until&&new Date(until)>new Date()){S.viewAs=until;S.me=Object.assign({},S.me,{role:"resident",isAdmin:false});}}
+    showViewAs();
     if(first&&(S.me.role==="resident"||S.me.role==="pending")&&S.me.floor!=null) UI.floor=S.me.floor;
     await refresh();ungate();renderAll();if(!routeHash())maybeTuto();
     if(!first&&prevRole==="pending"&&S.me.role!=="pending") toast("Votre accès a été validé par le Conseil syndical.");
   } finally {entering=false;}
+}
+/* ---------- Voir comme un résident (administrateur) ---------- */
+let viewAsTimer=null;
+function showViewAs(){
+  const bar=$("#viewAsBar");bar.hidden=!S.viewAs;clearTimeout(viewAsTimer);
+  if(!S.viewAs)return;
+  const u=S.me,end=new Date(S.viewAs);
+  $("#viewAsTxt").textContent=`Vue résident${u.lot?" "+desigShort("LOT",u.lot):""} · lecture seule · fin à ${end.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}`;
+  $("#viewAsOff").onclick=()=>setViewAs(false);
+  viewAsTimer=setTimeout(()=>{toast("Fin de l'aperçu résident.");setTimeout(()=>location.reload(),1200);},Math.max(0,end-Date.now())+1000);
+}
+async function setViewAs(on){
+  const {error}=await sb.rpc("set_view_as",{p_on:on});
+  if(error){fail(error,on?"Aperçu impossible":"Impossible de quitter l'aperçu");return;}
+  location.hash="";location.reload();
 }
 function boot(){
   $("#rgpdFab").onclick=openPrivacy;$("#helpFab").onclick=()=>openHelp();
