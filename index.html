@@ -563,8 +563,8 @@ function floorDefault(f){ return f<0?{x:50,y:50}:{x:50,y:58}; }
 const CFG=window.FELLINI_CONFIG||{};
 const sb=(CFG.url&&CFG.key&&window.supabase)?window.supabase.createClient(CFG.url,CFG.key):null;
 let S={me:null,tickets:[],users:[],inviteCode:"",hidden:0,bikeMine:undefined};   // bikeMine : undefined = pas encore lu, null = pas de réponse
-const rowToT=r=>({masked:r.detail===false,num:r.num,floor:r.floor,x:+r.x,y:+r.y,targetType:r.target_type,targetId:r.target_id,lotNumber:r.lot_number??undefined,room:r.room,location:r.location,title:r.title,category:r.category,urgency:r.urgency,status:r.status,date:r.date,author:r.author,description:r.description,osNumber:r.os_number,assignedContractor:r.assigned_contractor,source:r.source,photos:Array.isArray(r.photos)?r.photos:[]});
-const tToRow=t=>({floor:t.floor,x:t.x,y:t.y,target_type:t.targetType,target_id:String(t.targetId??""),lot_number:t.targetType==="LOT"?Number(t.lotNumber):null,room:t.room||"NONE",location:String(t.location||"").slice(0,120)||"Non précisé",title:String(t.title).slice(0,50),category:t.category,urgency:t.urgency,status:t.status||"reported",date:t.date,author:String(t.author||"").slice(0,80),description:String(t.description||"").slice(0,4000),os_number:t.osNumber||"",assigned_contractor:t.assignedContractor||"",source:t.source||"app",...(t.importKey?{import_key:t.importKey}:{})});
+const rowToT=r=>({masked:r.detail===false,num:r.num,floor:r.floor,x:+r.x,y:+r.y,targetType:r.target_type,targetId:r.target_id,lotNumber:r.lot_number??undefined,room:r.room,location:r.location,title:r.title,category:r.category,urgency:r.urgency,status:r.status,date:r.date,author:r.author,description:r.description,osNumber:r.os_number,assignedContractor:r.assigned_contractor,source:r.source,photos:Array.isArray(r.photos)?r.photos:[],extra:Array.isArray(r.extra_locations)?r.extra_locations:[]});
+const tToRow=t=>({floor:t.floor,x:t.x,y:t.y,target_type:t.targetType,target_id:String(t.targetId??""),lot_number:t.targetType==="LOT"?Number(t.lotNumber):null,room:t.room||"NONE",location:String(t.location||"").slice(0,120)||"Non précisé",title:String(t.title).slice(0,50),category:t.category,urgency:t.urgency,status:t.status||"reported",date:t.date,author:String(t.author||"").slice(0,80),description:String(t.description||"").slice(0,4000),extra_locations:(t.extra||[]).slice(0,8).map(e=>({floor:Number(e.floor),x:+(+e.x).toFixed(2),y:+(+e.y).toFixed(2),target_type:e.target_type,target_id:String(e.target_id||"").slice(0,40),location:String(e.location).slice(0,120)})),os_number:t.osNumber||"",assigned_contractor:t.assignedContractor||"",source:t.source||"app",...(t.importKey?{import_key:t.importKey}:{})});
 const rowToU=r=>({id:r.id,name:r.name,role:r.role,lot:r.lot,cage:r.cage,floor:r.floor,residentType:r.resident_type||"",category:r.category||"",email:r.email||"",isAdmin:r.is_admin===true,requested:String(r.requested_at||"").slice(0,10)});
 function fail(error,what){
   console.error(error);const m=String(error&&error.message||"");
@@ -608,6 +608,9 @@ function visible(u,t){
   return true;                                      // CS, syndic, résident : la base masque déjà l'auteur et le détail des logements des autres
 }
 const visTickets=()=>S.tickets.filter(t=>visible(me(),t));
+/* Un signalement peut concerner plusieurs lieux : le principal, plus t.extra (parties communes, parkings, caves) */
+const onFloor=(t,f)=>t.floor===f||(t.extra||[]).some(e=>e.floor===f);
+const extraTxt=t=>(t.extra||[]).length?` + ${t.extra.length} autre${t.extra.length>1?"s":""} lieu${t.extra.length>1?"x":""}`:"";
 
 /* ---------- Utilitaires ---------- */
 const $=s=>document.querySelector(s);
@@ -754,7 +757,7 @@ function renderHome(){
 function renderLevels(){
   const vt=visTickets();
   $("#levels").innerHTML=FLOORS.map(f=>{
-    const n=vt.filter(t=>t.floor===f.id&&t.status!=="resolved").length;
+    const n=vt.filter(t=>onFloor(t,f.id)&&t.status!=="resolved").length;
     return `<button class="lvl" data-f="${f.id}" aria-current="${f.id===UI.floor}"><span class="idx">${SHORT[f.id]}</span><span class="nm">${f.label}<small>${esc(f.sub.split(",")[0])}</small></span><span class="cnt ${n?"":"zero"}">${n}</span></button>`;}).join("");
   $("#levels").querySelectorAll(".lvl").forEach(b=>b.onclick=()=>{UI.floor=Number(b.dataset.f);UI.temp=null;UI.pz=null;hidePinCard();renderAll();fitPlan();});
 }
@@ -769,8 +772,9 @@ function pinPos(t){   // incident dans le logement d'un autre : épingle génér
   const b=floorDefault(t.floor);return {x:b.x+((t.num*53)%41-20)*0.9,y:b.y+((t.num*29)%23-11)*0.8};
 }
 function renderPins(){
-  const vt=visTickets().filter(t=>t.floor===UI.floor&&(UI.status==="all"||(UI.status==="active"?t.status!=="resolved":t.status===UI.status)));
-  let h=vt.map(t=>{const q=pinPos(t);return `<button class="pin ${t.status}${t.masked?" priv":""}${UI.sel===t.num?" sel":""}${UI.flash===t.num?" flash":""}" style="left:${q.x}%;top:${q.y}%" data-n="${t.num}" title="#${t.num} ${esc(t.title)}" aria-label="Signalement ${t.num} : ${esc(t.title)}"><span>${t.num}</span></button>`;}).join("");
+  const vt=visTickets().filter(t=>onFloor(t,UI.floor)&&(UI.status==="all"||(UI.status==="active"?t.status!=="resolved":t.status===UI.status)));
+  const spots=[];vt.forEach(t=>{if(t.floor===UI.floor)spots.push([t,pinPos(t)]);(t.extra||[]).forEach(e=>{if(e.floor===UI.floor)spots.push([t,{x:+e.x,y:+e.y}]);});});
+  let h=spots.map(([t,q])=>{return `<button class="pin ${t.status}${t.masked?" priv":""}${UI.sel===t.num?" sel":""}${UI.flash===t.num?" flash":""}" style="left:${q.x}%;top:${q.y}%" data-n="${t.num}" title="#${t.num} ${esc(t.title)}" aria-label="Signalement ${t.num} : ${esc(t.title)}"><span>${t.num}</span></button>`;}).join("");
   if(UI.temp&&UI.temp.floor===UI.floor) h+=`<div class="pin temp" style="left:${UI.temp.x}%;top:${UI.temp.y}%"><span>+</span></div>`;
   $("#pins").innerHTML=h;
   $("#pins").querySelectorAll(".pin[data-n]").forEach(p=>p.onclick=e=>{e.stopPropagation();
@@ -782,11 +786,11 @@ function renderKpis(){
 }
 function renderList(){
   const chips=[["active","Actifs"],["reported","Signalés"],["in_progress","En cours"],["resolved","Résolus"],["all","Tous"]];
-  const all=visTickets().filter(t=>UI.scope==="all"||t.floor===UI.floor),cnt=k=>k==="all"?all.length:k==="active"?all.filter(t=>t.status!=="resolved").length:all.filter(t=>t.status===k).length;
+  const all=visTickets().filter(t=>UI.scope==="all"||onFloor(t,UI.floor)),cnt=k=>k==="all"?all.length:k==="active"?all.filter(t=>t.status!=="resolved").length:all.filter(t=>t.status===k).length;
   $("#statusChips").innerHTML=chips.map(([k,l])=>`<button class="chip" data-st="${k}" aria-pressed="${UI.status===k}">${l} <span class="ro">${cnt(k)}</span></button>`).join("");
   $("#statusChips").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{UI.status=b.dataset.st;renderPins();renderList();});
   $("#scopeSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===UI.scope));
-  let vt=visTickets().filter(t=>UI.scope==="all"||t.floor===UI.floor);
+  let vt=visTickets().filter(t=>UI.scope==="all"||onFloor(t,UI.floor));
   vt=vt.filter(t=>UI.status==="all"||(UI.status==="active"?t.status!=="resolved":t.status===UI.status));
   vt.sort((a,b)=>({high:0,medium:1,low:2}[a.urgency]-{high:0,medium:1,low:2}[b.urgency])||b.date.localeCompare(a.date));
   $("#listTitle").textContent=UI.scope==="all"?"Tout l'immeuble":"Signalements · "+floorOf(UI.floor).label;
@@ -794,10 +798,10 @@ function renderList(){
   $("#list").innerHTML=vt.map(t=>`<li class="item${UI.sel===t.num?" sel":""}" data-n="${t.num}" tabindex="0">
     <span class="num ${t.status}">${t.num}</span>
     <div style="min-width:0"><h3>${esc(t.title)}</h3>
-      <div class="meta"><span class="pill ${t.status}">${STAT[t.status]}</span><span>${UI.scope==="all"?SHORT[t.floor]+" · ":""}${esc(t.location)}</span></div>
+      <div class="meta"><span class="pill ${t.status}">${STAT[t.status]}</span><span>${UI.scope==="all"?SHORT[t.floor]+" · ":""}${esc(t.location)}${extraTxt(t)}</span></div>
       <div class="meta"><span>${CATS[t.category]}</span><span class="${t.urgency==="high"?"urg-high":""}">${URG[t.urgency]}</span>${t.targetType==="LOT"?`<span class="tag priv">Privatif</span>`:""}${t.osNumber?`<span class="tag mono">${esc(t.osNumber)}</span>`:""}${t.source!=="app"?`<span class="tag">${t.source==="whatsapp"?"WhatsApp":"Import IA"}</span>`:""}</div>
     </div></li>`).join("");
-  $("#list").querySelectorAll(".item").forEach(li=>{const go=()=>{const t=S.tickets.find(x=>x.num===Number(li.dataset.n));if(t&&t.floor!==UI.floor){UI.floor=t.floor;renderAll();}openTicket(Number(li.dataset.n));};li.onclick=go;li.onkeydown=e=>{if(e.key==="Enter")go();};});
+  $("#list").querySelectorAll(".item").forEach(li=>{const go=()=>{const t=S.tickets.find(x=>x.num===Number(li.dataset.n));if(t&&!onFloor(t,UI.floor)){UI.floor=t.floor;renderAll();}openTicket(Number(li.dataset.n));};li.onclick=go;li.onkeydown=e=>{if(e.key==="Enter")go();};});
 }
 function renderAll(){const lk=me().role==="pending";$("#helpFab").hidden=lk;document.body.classList.toggle("locked",lk);$("#lock").hidden=!lk;renderHeader();renderHome();renderNotices();renderLevels();renderPlanHead();drawPlan();renderPins();renderKpis();renderList();}
 
@@ -895,7 +899,7 @@ async function openNotif(){
 /* ---------- Partager une fiche : lien vers l'application + résumé, sans auteur ni description ---------- */
 async function shareTicket(t){
   const url=`${location.origin}${location.pathname}#t${t.num}`;
-  const where=t.targetType==="LOT"?"Logement privé":t.location;      // ne pas désigner un logement dans un message qui circule
+  const where=(t.targetType==="LOT"?"Logement privé":t.location)+(t.extra||[]).map(e=>" + "+e.location).join("");      // ne pas désigner un logement dans un message qui circule
   const text=`Les Camélias · signalement #${t.num}\n${t.title}\n${STAT[t.status]} · ${where}`;
   if(navigator.share){
     try{await navigator.share({title:`Signalement #${t.num}`,text,url});return;}
@@ -1066,7 +1070,7 @@ function fitPlan(keepCenter){
   if(fx!=null){sc.scrollLeft=fx*sc.scrollWidth-Wc/2;sc.scrollTop=fy*sc.scrollHeight-Hc/2;}
   else{const u=S.me,cx=((UI.floor===6?CAGE_X6:CAGE_X)[u&&u.cage]||50)/100;
     if(rotate)sc.scrollTop=cx*vh-Hc/2;else sc.scrollLeft=cx*vw-Wc/2;}
-  const n=visTickets().filter(t=>t.floor===UI.floor&&t.status!=="resolved").length;
+  const n=visTickets().filter(t=>onFloor(t,UI.floor)&&t.status!=="resolved").length;
   $("#pmTitle").textContent=f.label;
   $("#pmSub").textContent=rotate?"Plan tourné · tournez le téléphone pour le voir droit":`${n} incident${n>1?"s":""} en cours à cet étage`;
   $("#pmZoom").querySelector('[data-d="1"]').disabled=UI.pz>=PZ.length-1;$("#pmZoom").querySelector('[data-d="-1"]').disabled=UI.pz<=0;
@@ -1107,7 +1111,7 @@ function showPinCard(n){
   const c=$("#pmCard"),days=Math.round((Date.now()-new Date(t.date+"T12:00"))/864e5);
   c.innerHTML=`<span class="grab" aria-hidden="true"></span>
     <div class="row"><span class="pill ${t.status}">${STAT[t.status]}</span>${t.urgency==="high"?`<b style="color:var(--reported);font-size:12.5px">Urgent</b>`:""}<span class="ro" style="font-size:12.5px">${days<=0?"aujourd'hui":days===1?"hier":`il y a ${days} jours`}</span></div>
-    <div class="t">#${t.num} · ${esc(t.title)}</div><div class="l">${esc(t.location)}</div>
+    <div class="t">#${t.num} · ${esc(t.title)}</div><div class="l">${esc(t.location)}${(t.extra||[]).map(e=>" · "+esc(e.location)).join("")}</div>
     <div class="acts"><button type="button" class="btn primary" id="pcOpen">Voir la fiche</button><button type="button" class="btn" id="pcClose">Fermer</button></div>`;
   c.hidden=false;
   $("#pcOpen").onclick=()=>{c.hidden=true;openTicket(n);};
@@ -1198,10 +1202,11 @@ const LIEUX=[
 const CAT_EASY={elevator:"Ascenseur",plumbing:"Eau, fuite",electricity:"Électricité, lumière",door:"Porte, accès",cleanliness:"Propreté",damage:"Autre dégât"};
 function openReport(pre){
   const u=me();if(!can.declare(u))return;
-  const R={step:pre?2:1,kind:null,cage:u.cage||"",floor:u.floor!=null?u.floor:0,num:"",pfloor:-1,cat:pre&&pre.cat||"",text:"",urgent:false,desc:"",more:false,photos:[],pre:pre||null};
+  const R={step:pre?2:1,kind:null,cage:u.cage||"",floor:u.floor!=null?u.floor:0,num:"",pfloor:-1,cat:pre&&pre.cat||"",text:"",urgent:false,desc:"",more:false,photos:[],extra:[],adding:false,pre:pre||null};
   const FT=f=>f===0?"rdc":f===-1?"sous-sol":f===-2?"2e sous-sol":f+"e";
   const place=()=>LIEUX.find(p=>p.k===R.kind);
-  const where=()=>{if(R.pre)return R.pre;const p=place();if(!p)return {err:"Choisissez d'abord un lieu."};let txt,loc;
+  const where=()=>R.pre||whereSel();
+  const whereSel=()=>{const p=place();if(!p)return {err:"Choisissez d'abord un lieu."};let txt,loc;
     if((p.cage)&&!R.cage)return {err:"Choisissez la cage : A, B ou C."};
     if(p.k==="home"){const lot=u.role==="resident"?u.lot:Number(R.num);if(!lot)return {err:"Choisissez le logement."};txt="lot "+lot;loc=desigLong("LOT",lot);}
     else if(p.k==="lift"){txt=`ascenseur ${R.cage.toLowerCase()} ${FT(R.floor)}`;loc=`Ascenseur ${R.cage} · ${floorOf(R.floor).label}`;}
@@ -1214,26 +1219,35 @@ function openReport(pre){
     return Object.assign(resolveSpatial(txt),{location:loc});};
   const chips=(id,vals,cur)=>`<div class="fchips" id="${id}">${vals.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${String(v)===String(cur)}">${l}</button>`).join("")}</div>`;
   const step1=()=>{const p=place();
-    openSheet(head("Où est le problème ?","Étape 1 sur 2 · touchez le lieu le plus proche")+`
-     <div class="pgrid" id="rPlaces">${LIEUX.map(q=>`<button type="button" class="pcard" data-k="${q.k}" aria-pressed="${q.k===R.kind}">${q.t(u)}<small>${q.s(u)}</small></button>`).join("")}</div>
+    openSheet(head(R.adding?"Quel autre lieu ?":"Où est le problème ?",R.adding?"Le même problème, à un autre endroit":"Étape 1 sur 2 · touchez le lieu le plus proche")+`
+     <div class="pgrid" id="rPlaces">${LIEUX.filter(q=>!(R.adding&&q.k==="home")).map(q=>`<button type="button" class="pcard" data-k="${q.k}" aria-pressed="${q.k===R.kind}">${q.t(u)}<small>${q.s(u)}</small></button>`).join("")}</div>
      ${p&&p.cage?`<div class="field"><span class="flabel">Quelle cage ?</span>${chips("rCage",[["A","Cage A"],["B","Cage B"],["C","Cage C"]],R.cage)}</div>`:""}
      ${p&&p.floor?`<div class="field"><span class="flabel">À quel étage ?</span>${chips("rFloor",FLOORS.slice().sort((a,b)=>a.id-b.id).map(f=>[f.id,SHORT[f.id]]),R.floor)}</div>`:""}
      ${p&&p.k==="home"&&u.role!=="resident"?`<div class="field"><label for="rNum">Logement</label><select id="rNum"><option value="">Choisir…</option>${desigOptions("LOT").map(([n,l])=>`<option value="${n}" ${String(n)===String(R.num)?"selected":""}>${l}</option>`).join("")}</select></div>`:""}
      ${p&&(p.k==="parking"||p.k==="cave")?`<div class="field"><label for="rNum">${p.k==="parking"?"Numéro de la place (facultatif)":"Numéro de la cave (facultatif)"}</label><select id="rNum"><option value="">${p.k==="parking"?"Pas une place précise":"Pas une cave précise"}</option>${desigOptions(p.k==="parking"?"PARKING":"CAVE").map(([n,l])=>`<option value="${n}" ${String(n)===String(R.num)?"selected":""}>${l}</option>`).join("")}</select></div>`:""}
      ${p&&p.k==="parking"&&!R.num?`<div class="field"><span class="flabel">Quel sous-sol ?</span>${chips("rPf",[[-1,"1er sous-sol"],[-2,"2e sous-sol"]],R.pfloor)}</div>`:""}
      <p class="err" id="rErr" hidden></p>
-     <div class="foot" style="justify-content:space-between;align-items:center"><button type="button" class="lnk" id="rPlan">Montrer l'endroit sur le plan</button><button type="button" class="btn primary" id="rNext">Continuer</button></div>`);
+     <div class="foot" style="justify-content:space-between;align-items:center">${R.adding?`<button type="button" class="lnk" id="rCancelAdd">Annuler</button>`:`<button type="button" class="lnk" id="rPlan">Montrer l'endroit sur le plan</button>`}<button type="button" class="btn primary" id="rNext">${R.adding?"Ajouter ce lieu":"Continuer"}</button></div>`);
     $("#rPlaces").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(R.kind!==b.dataset.k){R.kind=b.dataset.k;R.num="";const q=place();if(q.cat)R.cat=q.cat;}step1();});
     const bind=(id,fn)=>$("#"+id)&&$("#"+id).querySelectorAll("button").forEach(b=>b.onclick=()=>{fn(b.dataset.v);step1();});
     bind("rCage",v=>R.cage=v);bind("rFloor",v=>R.floor=Number(v));bind("rPf",v=>R.pfloor=Number(v));
     $("#rNum")&&($("#rNum").onchange=()=>{R.num=$("#rNum").value;step1();});
-    $("#rPlan").onclick=()=>{closeSheet();setView("plan");toast("Choisissez l'étage, puis touchez l'endroit du problème.");};
-    $("#rNext").onclick=()=>{const w=where();if(w.err){$("#rErr").textContent=w.err;$("#rErr").hidden=false;return;}R.step=2;step2();};
+    $("#rPlan")&&($("#rPlan").onclick=()=>{closeSheet();setView("plan");toast("Choisissez l'étage, puis touchez l'endroit du problème.");});
+    $("#rCancelAdd")&&($("#rCancelAdd").onclick=()=>{R.adding=false;step2();});
+    $("#rNext").onclick=()=>{const err=m=>{$("#rErr").textContent=m;$("#rErr").hidden=false;};
+      if(R.adding){const w=whereSel();if(w.err)return err(w.err);
+        if(w.targetType==="LOT")return err("Un logement ne peut être que le lieu principal.");
+        const all=[R.pre,...R.extra];if(all.some(x=>x&&x.location===w.location))return err("Ce lieu est déjà dans le signalement.");
+        R.extra.push({floor:w.floor,x:w.x,y:w.y,target_type:w.targetType,target_id:String(w.targetId||""),location:w.location});
+        R.adding=false;step2();return;}
+      const w=where();if(w.err)return err(w.err);R.step=2;step2();};
     const sel=$("#rPlaces").querySelector('[aria-pressed="true"]');sel&&p&&sel.scrollIntoView({block:"nearest"});};
   const step2=()=>{const w=where();
     const sim=R.cat?S.tickets.filter(t=>!t.masked&&t.status!=="resolved"&&sameSpot(t,Object.assign({},w,{category:R.cat,title:R.text||""}))).slice(0,2):[];
     openSheet(head("Que se passe-t-il ?",R.pre?"Dernière étape":"Étape 2 sur 2")+`
-     <div><span class="place-pill">${esc(w.location)}</span> <button type="button" class="lnk" id="rBack">Changer de lieu</button></div>
+     <div class="field"><span class="flabel">${R.extra.length?"Lieux concernés":"Lieu"}</span>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="place-pill">${esc(w.location)}</span>${R.extra.map((e,i)=>`<span class="place-pill">${esc(e.location)} <button type="button" class="lnk" data-rx="${i}" aria-label="Retirer ${esc(e.location)}" style="text-decoration:none;font-weight:700;padding:0 2px">×</button></span>`).join("")}</div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap"><button type="button" class="lnk" id="rBack">Changer de lieu</button>${R.extra.length<8?`<button type="button" class="lnk" id="rAddLoc">+ Ajouter un autre lieu</button>`:""}</div></div>
      <div class="field"><span class="flabel">Type de problème</span><div class="pgrid" id="rCats">${Object.keys(CAT_EASY).map(k=>`<button type="button" class="pcard sm" data-k="${k}" aria-pressed="${R.cat===k}">${CAT_EASY[k]}</button>`).join("")}</div></div>
      ${sim.length?`<div class="simbox"><b>Déjà signalé au même endroit :</b> ${sim.map(t=>`#${t.num} ${esc(t.title)}`).join(" ; ")}. S'il s'agit du même problème, inutile de le signaler à nouveau.</div>`:""}
      <div class="field"><label for="rText">Décrivez en une phrase</label><input id="rText" maxlength="140" value="${esc(R.text)}" placeholder="Ex. : la porte du hall ne ferme plus"></div>
@@ -1260,13 +1274,15 @@ function openReport(pre){
       drawPh();};
     drawPh();
     $("#rCats").querySelectorAll("button").forEach(b=>b.onclick=()=>{keep();R.cat=b.dataset.k;step2();});
-    $("#rBack").onclick=()=>{keep();if(R.pre){R.pre=null;UI.temp=null;renderPins();}R.step=1;step1();};
+    $("#rBack").onclick=()=>{keep();if(R.pre){R.pre=null;UI.temp=null;renderPins();}R.extra=[];R.step=1;step1();};
+    $("#rAddLoc")&&($("#rAddLoc").onclick=()=>{keep();R.pre=where();R.adding=true;R.kind=null;R.num="";step1();});
+    $("#layer").querySelectorAll("[data-rx]").forEach(b=>b.onclick=()=>{keep();R.extra.splice(+b.dataset.rx,1);step2();});
     $("#rMore")&&($("#rMore").onclick=()=>{keep();R.more=true;step2();$("#rDesc").focus();});
     $("#rSend").onclick=async()=>{keep();const err=m=>{$("#rErr").textContent=m;$("#rErr").hidden=false;};
       const text=R.text.trim();if(!R.cat)return err("Choisissez le type de problème.");if(!text)return err("Décrivez le problème en une phrase.");
       const title=text.length>50?text.slice(0,47).trim()+"…":text,desc=[text.length>50?text:"",R.desc.trim()].filter(Boolean).join("\n");
       const row=tToRow({floor:w.floor,x:w.x,y:w.y,targetType:w.targetType,targetId:w.targetId,lotNumber:w.targetType==="LOT"?Number(w.lotNumber||w.targetId):undefined,
-        location:w.location.slice(0,120),title,category:R.cat,urgency:R.urgent?"high":"medium",status:"reported",date:today(),author:u.name,description:desc,room:w.room||"NONE"});
+        location:w.location.slice(0,120),extra:R.extra,title,category:R.cat,urgency:R.urgent?"high":"medium",status:"reported",date:today(),author:u.name,description:desc,room:w.room||"NONE"});
       $("#rSend").disabled=true;$("#rSend").textContent="Envoi…";
       const {data,error}=await sb.from("tickets").insert(row).select("num").single();
       if(error){$("#rSend").disabled=false;$("#rSend").textContent="Envoyer le signalement";fail(error,"Signalement non enregistré");return;}
@@ -1411,6 +1427,7 @@ function openTicket(n){
     <dt>Catégorie</dt><dd>${CATS[t.category]}</dd>
     <dt>Gravité</dt><dd class="${t.urgency==="high"?"urg-high":""}">${URG[t.urgency]}</dd>
     <dt>Concerne</dt><dd>${t.targetType!=="COMMON"?esc(desigLong(t.targetType,t.targetId))+` <span class="ro">(lot ${esc(t.targetId)})</span>`:TT.COMMON}${t.targetType==="LOT"?' <span class="tag priv">Privatif</span>':""}</dd>
+    ${(t.extra||[]).length?`<dt>Autres lieux</dt><dd>${t.extra.map(e=>esc(e.location)).join("<br>")}</dd>`:""}
     <dt>Déclaré le</dt><dd>${fmtDate(t.date)}${t.author?" par "+esc(t.author):""}</dd>
     <dt>Origine</dt><dd>${t.source==="whatsapp"?"Passerelle WhatsApp":t.source==="json"?"Import JSON IA":"Application"}</dd>
     <dt>Description</dt><dd>${esc(t.description)||"<span class='ro'>Aucune</span>"}</dd>
@@ -1976,7 +1993,7 @@ async function openBikes(){
 async function exportCsv(){
   const cols=["ID","Niveau","Lieu","Titre","Categorie","Gravite","Statut","Date","Auteur","Description"];
   const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  const rows=visTickets().slice().sort((a,b)=>a.num-b.num).map(t=>[`T-${String(t.num).padStart(4,"0")}`,floorOf(t.floor).label,t.location,t.title,CATS[t.category],URG[t.urgency],STAT[t.status],t.date,t.author,t.description].map(q).join(";"));
+  const rows=visTickets().slice().sort((a,b)=>a.num-b.num).map(t=>[`T-${String(t.num).padStart(4,"0")}`,floorOf(t.floor).label,[t.location,...(t.extra||[]).map(e=>e.location)].join(" + "),t.title,CATS[t.category],URG[t.urgency],STAT[t.status],t.date,t.author,t.description].map(q).join(";"));
   const csv="﻿"+cols.join(";")+"\r\n"+rows.join("\r\n")+"\r\n";
   const name=`signalements_camelias_${today()}.csv`;
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);toast("Export CSV téléchargé.");
