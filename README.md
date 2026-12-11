@@ -204,3 +204,12 @@ Patch : `supabase/patches/2026-12-10_suppression_compte.sql` (à lancer une fois
 
 Test : `psql -d ftest -f supabase/tests/09_suppression_compte.sql` (base neuve : 00, 00b, puis
 `schema.sql` sans la ligne `create extension … pg_net`).
+
+## Plusieurs lieux par signalement (11/12/2026)
+
+Un même problème peut toucher plusieurs endroits (exemple : panne d'électricité au −1 et au −2).
+- À l'étape « Que se passe-t-il ? », le bouton « + Ajouter un autre lieu » ajoute un endroit (8 au maximum). Le × sur un lieu le retire.
+- Les lieux en plus sont des parties communes, des parkings ou des caves. Un logement ne peut être que le lieu principal.
+- Une épingle apparaît à chaque étage concerné. Les compteurs d'étage et le filtre « Ce niveau » comptent aussi les lieux en plus.
+- La fiche (« Autres lieux »), la liste, le partage et l'export CSV affichent tous les lieux.
+- Base : colonne `tickets.extra_locations` (jsonb), vérifiée par `valid_extra_locations` ; la vue `tickets_feed` la masque comme le détail d'un lot privé. Patch : `supabase/patches/2026-12-11_plusieurs_lieux.sql`. Test : `supabase/tests/10_plusieurs_lieux.sql`.
