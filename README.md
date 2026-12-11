@@ -213,3 +213,11 @@ Un même problème peut toucher plusieurs endroits (exemple : panne d'électrici
 - Une épingle apparaît à chaque étage concerné. Les compteurs d'étage et le filtre « Ce niveau » comptent aussi les lieux en plus.
 - La fiche (« Autres lieux »), la liste, le partage et l'export CSV affichent tous les lieux.
 - Base : colonne `tickets.extra_locations` (jsonb), vérifiée par `valid_extra_locations` ; la vue `tickets_feed` la masque comme le détail d'un lot privé. Patch : `supabase/patches/2026-12-11_plusieurs_lieux.sql`. Test : `supabase/tests/10_plusieurs_lieux.sql`.
+
+## Modifier un signalement (11/12/2026)
+
+Le bouton « Modifier » de la fiche permet de corriger le titre, la description, le type de problème, l'urgence et les lieux en plus.
+- L'auteur peut modifier son signalement tant qu'il est « Signalé ». Ensuite, il faut demander au Conseil syndical.
+- Le Conseil syndical et le syndic peuvent modifier tous les signalements. Le lieu principal se corrige avec « Déplacer ».
+- Chaque modification est notée « Modifié » dans l'historique.
+- Base : fonction `edit_ticket` (vérifie les droits) et colonne `mine` dans `tickets_feed` (indique seulement à chacun ses propres signalements). Patch : `supabase/patches/2026-12-11_modifier_signalement.sql`. Test : `supabase/tests/11_modifier_signalement.sql`.
