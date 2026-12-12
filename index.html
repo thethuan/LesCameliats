@@ -1275,7 +1275,7 @@ function openReport(pre,E){
     const bind=(id,fn)=>$("#"+id)&&$("#"+id).querySelectorAll("button").forEach(b=>b.onclick=()=>{fn(b.dataset.v);step1();});
     bind("rCage",v=>R.cage=v);bind("rFloor",v=>R.floor=Number(v));bind("rPf",v=>R.pfloor=Number(v));
     $("#rNum")&&($("#rNum").onchange=()=>{R.num=$("#rNum").value;step1();});
-    $("#rPlan")&&($("#rPlan").onclick=()=>{closeSheet();setView("plan");toast("Choisissez l'étage, puis touchez l'endroit du problème.");});
+    $("#rPlan")&&($("#rPlan").onclick=()=>{closeSheet();if(UI.view==="home"){UI.view="app";renderAll();}setView("plan");toast("Choisissez l'étage, puis touchez l'endroit du problème.");});
     $("#rCancelAdd")&&($("#rCancelAdd").onclick=()=>{R.adding=false;R.pre=E?pre:R.pre;step2();});
     $("#rNext").onclick=()=>{const err=m=>{$("#rErr").textContent=m;$("#rErr").hidden=false;};
       if(R.adding){const w=whereSel();if(w.err)return err(w.err);
