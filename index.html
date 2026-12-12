@@ -416,7 +416,7 @@ body.locked .main{filter:blur(9px) grayscale(.5);pointer-events:none;user-select
   <div class="viewas" id="viewAsBar" hidden><span id="viewAsTxt">Aperçu résident · lecture seule</span><button type="button" id="viewAsOff">Quitter</button></div>
   <div class="top-in">
     <div class="brand">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="var(--accent)"/><path d="M8 9h6v12h6V9h6v17H8z" fill="var(--accent-ink)"/></svg>
+      <svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="var(--accent)"/><g fill="none" stroke="var(--accent-ink)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M24 28v44h22"/><path d="M78 36a17 17 0 1 0 0 28"/></g></svg>
       <div><h1>Les Camélias</h1><small>Signalements &amp; suivi technique</small></div>
     </div>
     <div class="who" id="whoName" aria-label="Utilisateur connecté"></div>
@@ -1510,7 +1510,7 @@ function openTicket(n){
 }
 
 /* ---------- Connexion par lien magique & demande d'accès (RG-SSO) ---------- */
-const GBRAND=`<div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="var(--accent)"/><path d="M8 9h6v12h6V9h6v17H8z" fill="var(--accent-ink)"/></svg><div><h1>Les Camélias</h1><small>Signalements &amp; suivi technique</small></div></div>`;
+const GBRAND=`<div class="brand"><svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="24" fill="var(--accent)"/><g fill="none" stroke="var(--accent-ink)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M24 28v44h22"/><path d="M78 36a17 17 0 1 0 0 28"/></g></svg><div><h1>Les Camélias</h1><small>Signalements &amp; suivi technique</small></div></div>`;
 function gate(html,withOut){
   const g=$("#gate");
   g.innerHTML=`<div class="gate-card">${GBRAND}${html}<p class="gate-foot">${withOut?`<button class="lnk" type="button" id="gOut">Se déconnecter</button>`:""}</p></div>`;
