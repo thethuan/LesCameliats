@@ -912,7 +912,7 @@ async function openNotif(){
       <ol class="steps"><li>Dans Safari, touchez le bouton <b>Partager</b> (carré avec une flèche vers le haut).</li><li>Choisissez <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li><li>Ouvrez <b>Camélias</b> depuis la nouvelle icône et connectez-vous avec Google ou avec le <b>code reçu par e-mail</b>.</li><li>Revenez ici et touchez <b>Activer</b>.</li></ol>
       <p class="ro">Il faut iOS 16.4 ou plus récent.</p></div>`;
     else if(st.state==="unsupported") top=`<div class="box"><p>Ce navigateur ne permet pas les notifications. Essayez Chrome, Edge, Firefox ou Safari, à jour.</p></div>`;
-    else if(st.state==="denied") top=`<div class="box"><p>Les notifications sont <b>bloquées</b> pour ce site sur cet appareil.</p><p class="ro">Pour les autoriser : réglages du navigateur (ou du téléphone) &gt; Notifications &gt; lescameliats.fr, puis revenez ici.</p></div>`;
+    else if(st.state==="denied") top=`<div class="box"><p>Les notifications sont <b>bloquées</b> pour ce site sur cet appareil.</p><p class="ro">Pour les autoriser : réglages du navigateur (ou du téléphone) &gt; Notifications &gt; ${location.hostname}, puis revenez ici.</p></div>`;
     else top=`<div class="box"><h3>Cet appareil</h3>
       <p>${st.state==="on"?`<span class="pill resolved">Activées</span> ${esc(deviceName())}`:`<span class="pill reported">Désactivées</span> sur cet appareil.`}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap">${st.state==="on"?`<button type="button" class="btn" id="nTest">Envoyer un essai</button><button type="button" class="btn" id="nOff">Désactiver</button>`:`<button type="button" class="btn primary" id="nOn">Activer sur cet appareil</button>`}</div>
